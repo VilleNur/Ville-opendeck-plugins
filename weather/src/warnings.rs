@@ -121,8 +121,8 @@ pub fn minimum(s: &Value) -> usize {
 fn forecast_query(s: &Value) -> Option<api::Query> {
     let (lat, lon) = linked(s).map(|(_, lat, lon)| (lat, lon)).or_else(|| home::coords(&s["forecastCity"]).filter(|_| region(s) == "all"))?;
     Some(api::Query {
-        lat: format!("{lat:.4}"),
-        lon: format!("{lon:.4}"),
+        lat: home::about(lat),
+        lon: home::about(lon),
         temp_unit: "celsius".into(),
         wind_unit: "ms".into(),
     })
@@ -207,7 +207,7 @@ fn failed_download_keeps_the_forecast_for_a_while() {
 fn only_the_whole_country_has_a_town_of_its_own() {
     let tampere = serde_json::json!({"lat": 61.498, "lon": 23.76});
     let lat = |region: &str| forecast_query(&serde_json::json!({"region": region, "forecastCity": tampere, "linkCity": false})).unwrap().lat;
-    assert_eq!((lat("all").as_str(), lat("FI-18").as_str()), ("61.4980", "60.1699"));
+    assert_eq!((lat("all").as_str(), lat("FI-18").as_str()), ("61.498", "60.17"));
     // Nothing chosen yet: no place is guessed.
     assert!(forecast_query(&serde_json::json!({"model": true, "forecastCity": tampere})).is_none());
     assert!(forecast_query(&serde_json::json!({"region": "all"})).is_none());
@@ -628,13 +628,13 @@ fn location_modes() {
         assert!(linked(&json!({"region": format!("FI-{i:02}")})).is_some());
     }
     let mut s = json!({"region":"FI-11","forecastCity":{"lat":60.1,"lon":22.0},"severity":"orange"});
-    assert_eq!(forecast_query(&s).unwrap().lat, "61.4980");
+    assert_eq!(forecast_query(&s).unwrap().lat, "61.498");
     assert_eq!(minimum(&s), 2);
     s["region"] = json!("all");
-    assert_eq!(forecast_query(&s).unwrap().lat, "60.1000");
+    assert_eq!(forecast_query(&s).unwrap().lat, "60.1");
     // A place goes before a region, and the forecast follows it.
     s["area"] = json!({"place": "New York", "country": "US", "lat": 40.714, "lon": -74.0});
-    assert_eq!(forecast_query(&s).unwrap().lat, "40.7140");
+    assert_eq!(forecast_query(&s).unwrap().lat, "40.714");
     assert!(matches!(choice(&s), Choice::Target(t) if t.source.name() == "NWS"));
     s["area"]["country"] = json!("BR");
     assert_eq!(choice(&s), Choice::NoSource("New York".into()));

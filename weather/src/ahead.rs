@@ -84,6 +84,7 @@ fn change_line(inst: &Instance, w: &Weather, radar: Option<&Radar>, c: &Change, 
         let day = if far { format!("{} ", weekday_name(t, fi)) } else { String::new() };
         if fi { format!("{day}{} asti", hhmm(t)) } else { format!("till {day}{}", hhmm(t)) }
     });
+
     if falls {
         let mm = w.falls_between(&c.time, until.as_deref());
         if mm >= 0.1 {

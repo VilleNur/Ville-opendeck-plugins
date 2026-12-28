@@ -18,6 +18,10 @@ pub fn curl(url: &str, seconds: u32) -> Command {
     let mut c = Command::new("/usr/bin/curl");
     // -g: addresses from a feed are taken as they are, without curl's [1-9] and {a,b}.
     c.args(["-q", "-g", "-sS", "--compressed", "-A", &agent(url)]);
+    // The tests have a server of their own, without https.
+    if !cfg!(test) {
+        c.args(["--proto", "=https"]);
+    }
     c.args(["--max-time", &seconds.to_string(), "--url", url]);
     c
 }
@@ -67,6 +71,12 @@ fn only_met_norway_gets_the_contact() {
     // The version that OpenDeck shows.
     let manifest: Value = serde_json::from_str(include_str!("../../plugins/dev.deckplugins.weather.sdPlugin/manifest.json")).unwrap();
     assert_eq!(manifest["Version"], env!("CARGO_PKG_VERSION"));
+}
+
+#[test]
+fn addresses_are_taken_as_they_are() {
+    let args: Vec<_> = curl("https://example.com/[1-9]", 5).get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+    assert!(args.contains(&"-g".to_string()) && args.ends_with(&["--url".into(), "https://example.com/[1-9]".into()]));
 }
 
 #[test]

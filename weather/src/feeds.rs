@@ -690,7 +690,7 @@ fn fetch(source: &Source, url: &str, etag: &str) -> Result<Option<(Feed, String)
         Some(("200", new)) => {
             let feed = source.parse(std::str::from_utf8(&o.stdout[..end]).map_err(|e| e.to_string())?)?;
             let new = new.trim();
-            let good = new.is_ascii() && (new.starts_with('"') || new.starts_with("W/\""));
+            let good = new.len() <= 256 && new.bytes().all(|b| (0x20..0x7f).contains(&b)) && (new.starts_with('"') || new.starts_with("W/\""));
             Ok(Some((feed, if good { new.into() } else { String::new() })))
         }
         Some(("304", _)) if !etag.is_empty() => Ok(None),
@@ -778,12 +778,14 @@ pub struct Feeds {
     states: Mutex<HashMap<Source, State>>,
     /// Original warnings by their link, while the settings show them.
     originals: Mutex<HashMap<String, Original>>,
+    /// Held while originals are fetched: whoever asks meanwhile gets the same ones.
+    fetching: Mutex<()>,
     /// Told when a download has ended.
     notify: crate::Notify,
 }
 impl Feeds {
     pub fn new(notify: crate::Notify) -> Arc<Feeds> {
-        Arc::new(Feeds { states: Mutex::default(), originals: Mutex::default(), notify })
+        Arc::new(Feeds { states: Mutex::default(), originals: Mutex::default(), fetching: Mutex::default(), notify })
     }
     /// The newest warnings there are. Starts a download when it is time for one,
     /// so whoever shows them has to ask again at `next`.
@@ -831,11 +833,17 @@ impl Feeds {
             if missing.is_empty() {
                 return;
             }
+            let turn = feeds.fetching.lock().unwrap_or_else(|e| e.into_inner());
+            let missing: Vec<_> = {
+                let have = feeds.originals.lock().unwrap();
+                missing.into_iter().filter(|l| !have.contains_key(l)).collect()
+            };
             let found: Vec<_> = std::thread::scope(|s| {
                 let asked: Vec<_> = missing.iter().map(|l| s.spawn(|| fetch_original(l))).collect();
                 missing.iter().zip(asked).filter_map(|(l, a)| Some((l.clone(), a.join().ok()??))).collect()
             });
             feeds.originals.lock().unwrap().extend(found);
+            drop(turn);
             send(list(false));
         });
     }

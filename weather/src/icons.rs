@@ -173,7 +173,7 @@ pub fn wind_arrow(dir_from: f64, cx: f64, cy: f64, size: f64, color: &str) -> St
 pub fn compass(deg: f64, fi: bool) -> &'static str {
     const EN: [&str; 8] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
     const FI: [&str; 8] = ["P", "KO", "I", "KA", "E", "LO", "L", "LU"];
-    let i = (((deg % 360.0) + 22.5) / 45.0).floor() as usize % 8;
+    let i = ((deg.rem_euclid(360.0) + 22.5) / 45.0).floor() as usize % 8;
     if fi { FI[i] } else { EN[i] }
 }
 

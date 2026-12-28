@@ -32,11 +32,14 @@ fn read(line: &str) -> Option<Area> {
     let mut parts = line.splitn(3, '|');
     let (code, name, steps) = (parts.next()?, parts.next()?, parts.next()?);
     let steps: Vec<i32> = steps.split(' ').filter_map(|n| n.parse().ok()).collect();
-    let (mut x, mut y) = (0, 0);
+    let (mut x, mut y) = (0i32, 0i32);
     let ring: Vec<_> = steps
-        .chunks_exact(2)
-        .map(|s| {
-            (x, y) = (x + s[0], y + s[1]);
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[dx, dy]| {
+            // The file may be damaged: no sum may overflow.
+            (x, y) = (x.saturating_add(*dx), y.saturating_add(*dy));
             (f64::from(x) / 1000.0, f64::from(y) / 1000.0)
         })
         .collect();
@@ -306,13 +309,14 @@ const FEWEST: usize = 5;
 
 fn curl(url: &str, seconds: u32) -> std::process::Command {
     let mut c = crate::web::curl(url, seconds);
-    c.args(["-fL", "--proto-redir", "=https"]);
+    c.args(["-fL", "--proto-redir", "=https", "--max-redirs", "5"]);
+    deck_sdk::end_with_plugin(&mut c);
     c
 }
 
 /// The date in the name of the newest file, such as "2026_11_13".
 fn newest(site: &str) -> Result<String, String> {
-    let o = curl(&format!("{site}{LIST}"), 18).output().map_err(|e| e.to_string())?;
+    let o = curl(&format!("{site}{LIST}"), 18).args(["--max-filesize", "1048576"]).output().map_err(|e| e.to_string())?;
     if !o.status.success() {
         return Err(String::from_utf8_lossy(&o.stderr).trim().to_string());
     }
@@ -373,7 +377,7 @@ fn load(site: &str, dir: &Path, check: bool) -> Result<Loaded, String> {
     let path = dir.join(format!("areas-{date}.txt"));
     let part = dir.join(format!("areas-{date}.part{}", std::process::id()));
     // Without a cache it only has to be downloaded again next time.
-    if std::fs::create_dir_all(dir).and_then(|()| std::fs::write(&part, &text)).and_then(|()| std::fs::rename(&part, &path)).is_ok()
+    if deck_sdk::private_dir(dir).and_then(|()| std::fs::write(&part, &text)).and_then(|()| std::fs::rename(&part, &path)).is_ok()
         && let Some((had, old)) = old
         && had != date
     {

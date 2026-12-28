@@ -67,7 +67,7 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionIn
 	const page = openPage(port, uuid, registerEvent, actionInfo, (s) => {
 		const area = s.area, region = area ? "" : s.region || "";
 		$("region").value = region;
-		const inFinland = $("region").selectedOptions[0].textContent;
+		const inFinland = $("region").selectedOptions[0]?.textContent ?? "";
 		$("current").textContent = area ? [area.place || "Your place", area.detail].filter(Boolean).join(" · ") : region ? inFinland : "Not chosen yet. Search for a town above.";
 		$("backRow").hidden = (s.rotation ?? "0") !== "0";
 		$("riskBox").hidden = !$("model").checked;

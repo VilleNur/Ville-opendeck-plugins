@@ -519,11 +519,11 @@ pub fn cache_dir() -> Option<std::path::PathBuf> {
 }
 
 fn cache_path(q: &Query) -> Option<std::path::PathBuf> {
-    let safe = |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect::<String>();
-    Some(cache_dir()?.join(format!(
-        "{}_{}_{}_{}.json",
-        safe(&q.lat), safe(&q.lon), safe(&q.temp_unit), safe(&q.wind_unit)
-    )))
+    // Not the place itself, so that a list of the files doesn't tell it.
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    (&q.lat, &q.lon, &q.temp_unit, &q.wind_unit).hash(&mut h);
+    Some(cache_dir()?.join(format!("forecast-{:016x}.json", h.finish())))
 }
 
 /// The cached response, if it is younger than `max_age`.
@@ -538,14 +538,37 @@ fn read_cache(path: &std::path::Path, max_age: Duration) -> Option<Value> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
+/// Forecasts older than this are of no use to anyone.
+const KEEP_CACHED: Duration = Duration::from_secs(24 * 3600);
+/// Remove old forecasts, also those of places no key has any more, and those of
+/// versions before 2.8, which had the place in their names. Nothing else.
+fn tidy_cache(dir: &std::path::Path, keep: Duration) {
+    for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = f.file_name().to_string_lossy().into_owned();
+        // forecast-….json now, 60.17_24.94_….json before; .tmp… if the plugin was killed
+        // while writing. The map of areas belongs to emma.rs.
+        let ours = (name.starts_with("forecast-") || name.starts_with(|c: char| c == '-' || c.is_ascii_digit()) && name.contains('_'))
+            && (name.ends_with(".json") || name.contains(".tmp"));
+        let old = f.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a > keep);
+        if ours && old {
+            let _ = std::fs::remove_file(f.path());
+        }
+    }
+}
+
 /// Write via a temporary file, so another reader never gets half a file.
 fn write_cache(path: &std::path::Path, v: &Value) {
     if v["error"].as_bool() == Some(true) {
         return;
     }
     let Some(dir) = path.parent() else { return };
-    if std::fs::create_dir_all(dir).is_err() {
+    if deck_sdk::private_dir(dir).is_err() {
         return;
+    }
+    tidy_cache(dir, KEEP_CACHED);
+    let mut v = v.clone();
+    if let Some(v) = v.as_object_mut() {
+        ["latitude", "longitude", "elevation"].iter().for_each(|k| drop(v.remove(*k)));
     }
     // Both keys may be saving the same place at once.
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -810,7 +833,8 @@ pub fn weekday(date: &str) -> usize {
 mod tests {
     #[test]
     fn shared_cache_round_trip() {
-        let path = std::env::temp_dir().join(format!("deck-weather-test-{}.json", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("deck-weather-shared-{}", std::process::id()));
+        let path = dir.join("a.json");
         let v: Value = serde_json::json!({"current": {"temperature_2m": 1.5}});
         write_cache(&path, &v);
         assert_eq!(read_cache(&path, Duration::from_secs(60)), Some(v));
@@ -819,6 +843,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         write_cache(&path, &serde_json::json!({"error": true, "reason": "x"}));
         assert!(!path.exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -850,10 +875,28 @@ mod tests {
     }
 
     #[test]
-    fn cache_file_names_are_safe() {
-        let q = Query { lat: "60.1695".into(), lon: "-2.5".into(), temp_unit: "celsius".into(), wind_unit: "m/s".into() };
-        let name = cache_path(&q).unwrap().file_name().unwrap().to_str().unwrap().to_string();
-        assert_eq!(name, "60.1695_-2.5_celsius_m_s.json");
+    fn the_cache_does_not_tell_the_place() {
+        use std::os::unix::fs::PermissionsExt;
+        let name = |lon: &str| cache_path(&Query { lat: "60.17".into(), lon: lon.into(), temp_unit: "celsius".into(), wind_unit: "ms".into() }).unwrap();
+        assert!(name("24.94") == name("24.94") && name("24.94") != name("24.95"));
+        assert!(!name("24.94").to_string_lossy().contains("24.94"));
+
+        let dir = std::env::temp_dir().join(format!("deck-weather-place-{}", std::process::id()));
+        write_cache(&dir.join("a.json"), &serde_json::json!({"latitude": 60.17, "longitude": 24.94, "elevation": 9, "current": 1}));
+        assert_eq!(std::fs::read_to_string(dir.join("a.json")).unwrap(), r#"{"current":1}"#);
+        assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+
+        // Old forecasts go, the map of areas and other files stay.
+        for f in ["60.17_24.94_celsius_ms.json", "forecast-1.tmp1-2", "forecast-1.json", "areas-2026_11_13.txt", "notes.json"] {
+            std::fs::write(dir.join(f), "").unwrap();
+            let long_ago = SystemTime::now() - KEEP_CACHED * 2;
+            std::fs::File::options().write(true).open(dir.join(f)).unwrap().set_modified(long_ago).unwrap();
+        }
+        tidy_cache(&dir, KEEP_CACHED);
+        let mut left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, ["a.json", "areas-2026_11_13.txt", "notes.json"]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     use super::*;

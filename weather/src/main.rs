@@ -142,7 +142,7 @@ impl Instance {
     }
     /// mm/h that count as rain.
     fn rain_from(&self) -> f64 {
-        self.s("rainFrom").and_then(|r| r.parse().ok()).unwrap_or(api::WET_RATE)
+        self.s("rainFrom").and_then(|r| r.parse().ok()).filter(|r: &f64| r.is_finite()).unwrap_or(api::WET_RATE)
     }
     fn rain_span(&self) -> i64 {
         self.number("rainSpan", 2).clamp(1, 3) as i64 * 60
@@ -170,10 +170,10 @@ impl Instance {
     fn query(&self) -> Option<Query> {
         let (lat, lon) = coords(&self.settings)?;
         Some(Query {
-            lat: format!("{lat:.4}"),
-            lon: format!("{lon:.4}"),
-            temp_unit: self.s("tempUnit").unwrap_or("celsius").to_string(),
-            wind_unit: self.s("windUnit").unwrap_or("ms").to_string(),
+            lat: home::about(lat),
+            lon: home::about(lon),
+            temp_unit: one_of(self.s("tempUnit"), &["celsius", "fahrenheit"]),
+            wind_unit: one_of(self.s("windUnit"), &["ms", "kmh", "mph", "kn"]),
         })
     }
     fn place(&self) -> String {
@@ -203,7 +203,7 @@ impl Instance {
     }
     fn refresh_every(&self) -> Duration {
         let r = &self.settings["refresh"];
-        let m = r.as_f64().or_else(|| r.as_str()?.parse().ok()).unwrap_or(10.0);
+        let m = r.as_f64().or_else(|| r.as_str()?.parse().ok()).filter(|m| m.is_finite()).unwrap_or(10.0);
         Duration::from_secs((m.clamp(10.0, 120.0) * 60.0) as u64)
     }
     fn views(&self) -> Vec<&'static str> {
@@ -332,8 +332,14 @@ fn short_date(date: &str) -> String {
     }
 }
 
+/// A setting that has to be one of these; the first if it isn't.
+fn one_of(v: Option<&str>, known: &[&str]) -> String {
+    v.filter(|v| known.contains(v)).unwrap_or(known[0]).into()
+}
+
 fn hhmm(t: &str) -> &str {
-    t.get(11..16).unwrap_or("")
+    // It goes into pictures as it is, so nothing but a time gets through.
+    t.get(11..16).filter(|t| t.bytes().all(|b| b.is_ascii_digit() || b == b':')).unwrap_or("")
 }
 
 fn tr(fi: bool, en: &'static str, fin: &'static str) -> &'static str {
@@ -1361,6 +1367,16 @@ mod tests {
         // Ordinary temperatures keep their size.
         assert_eq!(temp_size("−9.6°", 32.0, 79.0, false), 32.0);
         assert_eq!(temp_size("21°", 40.0, 79.0, false), 40.0);
+    }
+
+    #[test]
+    fn odd_settings_are_ignored() {
+        let i = instance("Keypad", json!({"lat": 60.16952, "lon": 24.93545, "refresh": "NaN", "rainFrom": "inf", "tempUnit": "x&y", "windUnit": "kn"}));
+        assert_eq!((i.refresh_every(), i.rain_from()), (Duration::from_secs(600), api::WET_RATE));
+        let q = i.query().unwrap();
+        assert_eq!([q.lat, q.lon, q.temp_unit, q.wind_unit], ["60.17", "24.935", "celsius", "kn"]);
+        assert_eq!([hhmm("2026-12-28T15:30"), hhmm("2026-12-28T<b>30"), hhmm("")], ["15:30", "", ""]);
+        assert_eq!(icons::compass(-45.0, false), "NW");
     }
 
     fn instance(controller: &str, settings: Value) -> Instance {

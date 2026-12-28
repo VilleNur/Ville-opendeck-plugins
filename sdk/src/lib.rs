@@ -13,6 +13,7 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
@@ -192,10 +193,10 @@ fn io_loop(mut ws: WebSocket<Resume<TcpStream>>, wake: UnixStream, out_rx: Recei
         while readable {
             match ws.read() {
                 Ok(Message::Text(text)) => {
-                    if let Ok(v) = serde_json::from_str::<Value>(text.as_str()) {
-                        if in_tx.send(v).is_err() {
-                            std::process::exit(0);
-                        }
+                    if let Ok(v) = serde_json::from_str::<Value>(text.as_str())
+                        && in_tx.send(v).is_err()
+                    {
+                        std::process::exit(0);
                     }
                 }
                 Ok(Message::Close(_)) => std::process::exit(0),
@@ -317,6 +318,24 @@ pub fn leave_plugin_dir() {
     if let Some(home) = std::env::var_os("HOME") {
         let _ = std::env::set_current_dir(home);
     }
+}
+/// The folder for short-lived files that only this user can reach. `None` without
+/// one: the shared /tmp is no place for a script that KWin will run.
+pub fn runtime_dir() -> Option<PathBuf> {
+    let own = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute());
+    // SAFETY: getuid has no conditions and can't fail.
+    own.or_else(|| Some(PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() })))).filter(|p| p.is_dir())
+}
+/// `XDG_STATE_HOME`, or ~/.local/state.
+pub fn state_home() -> PathBuf {
+    let own = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+    own.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state"))
+}
+/// Create a folder of ours, readable only by this user.
+pub fn private_dir(dir: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(dir)?;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
 }
 /// Make a helper program end when this plugin does, also when the plugin is killed
 /// (as a reload does). Otherwise the helper stays behind. Linux ties this to the

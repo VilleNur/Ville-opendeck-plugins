@@ -176,6 +176,13 @@ pub fn short(v: f64) -> String {
     format!("{}", (v * 100.0).round() / 100.0 + 0.0)
 }
 
+/// About 100 m, for the forecast. Kilometres would do for the weather itself, but
+/// Open-Meteo corrects the temperature for the height, and on a mountainside
+/// a kilometre is several degrees.
+pub fn about(v: f64) -> String {
+    format!("{}", (v * 1000.0).round() / 1000.0 + 0.0)
+}
+
 /// yr.no's page for a place.
 pub fn forecast_page(settings: &Value) -> Option<String> {
     let (lat, lon) = coords(settings)?;
