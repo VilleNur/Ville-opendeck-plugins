@@ -63,8 +63,12 @@ function showWarnings(box, w) {
 	if (w.state === "ok" && !w.list.length) add(box, "p", w.filtered ? "Only warnings below your lowest level." : w.hours ? "No warnings in the next " + (w.hours === 120 ? "5 days" : w.hours + " hours") + "." : "No warnings now.", "muted");
 	if (w.ownLevels && w.list?.length) add(box, "p", "The colours are this plugin's own, from the severity each warning gives. The NWS doesn't use them.", "muted");
 	if (w.source) {
-		const p = add(box, "p", "Source: " + w.source + " · ", "muted source");
-		add(p, "a", w.page.replace(/^https:\/\//, "").replace(/\?.*/, "")).href = w.page;
+		const p = add(box, "p", "Source: " + w.source, "muted source");
+		// Always a website, never something that would run here.
+		if (w.page?.startsWith("https://")) {
+			p.append(" · ");
+			add(p, "a", w.page.slice(8).replace(/\?.*/, "")).href = w.page;
+		}
 	}
 }
 
@@ -73,7 +77,7 @@ document.addEventListener("click", (e) => {
 	const a = e.target.closest("a[href]");
 	if (!a) return;
 	e.preventDefault();
-	window.open(a.href, "_blank");
+	if (a.protocol === "https:") window.open(a.href, "_blank");
 });
 
 // Choices that no longer exist become the ones that do the same.
