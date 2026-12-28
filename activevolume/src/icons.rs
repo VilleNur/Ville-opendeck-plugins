@@ -94,7 +94,8 @@ impl Icons {
         let mut ids: Vec<String> = Vec::new();
         for raw in [desktop_file, class, name] {
             let raw = raw.trim().trim_end_matches(".desktop");
-            if raw.is_empty() {
+            // A window or sound names itself: it must not lead outside the folders.
+            if raw.is_empty() || raw.contains('/') {
                 continue;
             }
             for v in [raw.to_string(), raw.to_lowercase()] {
@@ -125,6 +126,9 @@ impl Icons {
         let p = Path::new(icon);
         if p.is_absolute() {
             return p.is_file().then(|| p.to_path_buf());
+        }
+        if icon.contains('/') {
+            return None;
         }
         let sizes = ["scalable", "256x256", "128x128", "96x96", "64x64", "48x48", "512x512", "32x32"];
         for theme in &self.themes {
@@ -161,6 +165,21 @@ impl Icons {
         }
         None
     }
+}
+
+#[test]
+fn names_stay_in_their_folders() {
+    let root = std::env::temp_dir().join(format!("activevolume-icons-{}", std::process::id()));
+    let share = root.join("share");
+    std::fs::create_dir_all(share.join("applications")).unwrap();
+    std::fs::create_dir_all(share.join("pixmaps")).unwrap();
+    for f in ["share/applications/app.desktop", "outside.desktop", "share/pixmaps/app.png", "outside.png"] {
+        std::fs::write(root.join(f), "").unwrap();
+    }
+    let mut icons = Icons { data_dirs: vec![share], ..Default::default() };
+    assert!(icons.find_desktop("app", "", "").is_some() && icons.find_desktop("../../outside", "", "").is_none());
+    assert!(icons.find_icon_file("app").is_some() && icons.find_icon_file("../../outside").is_none());
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 fn build_wmclass_index(dirs: &[PathBuf]) -> HashMap<String, PathBuf> {

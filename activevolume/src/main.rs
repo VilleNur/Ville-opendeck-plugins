@@ -959,6 +959,7 @@ fn truncate(s: &str, n: usize) -> String {
 }
 
 fn main() {
+    deck_sdk::leave_plugin_dir();
     let args = deck_sdk::Args::parse();
     let (deck, deck_rx) = match deck_sdk::connect(&args) {
         Ok(x) => x,

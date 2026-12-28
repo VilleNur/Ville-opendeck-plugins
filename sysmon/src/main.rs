@@ -119,7 +119,7 @@ struct Opts {
 
 fn num(settings: &Value, key: &str, default: f64) -> f64 {
     let v = &settings[key];
-    v.as_f64().or_else(|| v.as_str()?.trim().parse().ok()).unwrap_or(default)
+    v.as_f64().or_else(|| v.as_str()?.trim().parse().ok()).filter(|n| n.is_finite()).unwrap_or(default)
 }
 
 fn interval_ms(settings: &Value) -> u64 {
@@ -831,10 +831,22 @@ const IDLE_WAIT: Duration = Duration::from_secs(5);
 
 /// Time left until `secs` have passed since `since` (zero if already past).
 fn remaining(secs: f64, since: Instant) -> Duration {
-    Duration::from_secs_f64(secs).saturating_sub(since.elapsed())
+    Duration::from_secs_f64(secs.clamp(0.0, 86_400.0)).saturating_sub(since.elapsed())
+}
+
+#[test]
+fn odd_numbers_and_names() {
+    for bad in ["NaN", "inf", "-inf", "x"] {
+        assert_eq!(num(&json!({"cycle": bad}), "cycle", 7.0), 7.0);
+    }
+    assert!(remaining(1e300, Instant::now()) <= Duration::from_secs(86_400));
+    assert_eq!(sensors::short_device_name("Wacom Intuos Pro M", "WACOM"), "Intuos Pro M");
+    // The maker's name ends in the middle of the "ä".
+    assert_eq!(sensors::short_device_name("Kä 1", "Ka"), "Kä 1");
 }
 
 fn main() {
+    deck_sdk::leave_plugin_dir();
     let args = deck_sdk::Args::parse();
     let (deck, rx) = match deck_sdk::connect(&args) {
         Ok(x) => x,

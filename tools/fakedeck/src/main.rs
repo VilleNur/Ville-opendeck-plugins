@@ -245,7 +245,7 @@ fn handle_plugin_msg(text: &str, ctxs: &mut HashMap<String, Ctx>, plugin_dir: &P
 
 fn shorten(v: &mut Value) {
     match v {
-        Value::String(s) if s.len() > 120 => *s = format!("{}…({} bytes)", &s[..60], s.len()),
+        Value::String(s) if s.len() > 120 => *s = format!("{}…({} bytes)", s.chars().take(60).collect::<String>(), s.len()),
         Value::Object(m) => m.values_mut().for_each(shorten),
         Value::Array(a) => a.iter_mut().for_each(shorten),
         _ => {}

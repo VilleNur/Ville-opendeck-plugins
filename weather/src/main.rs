@@ -1157,6 +1157,7 @@ fn recipient(ev: &Value, warning_keys: &mut HashSet<String>) -> Recipient {
 }
 
 fn main() {
+    deck_sdk::leave_plugin_dir();
     let args = deck_sdk::Args::parse();
     let (deck, deck_rx) = match deck_sdk::connect(&args) {
         Ok(x) => x,

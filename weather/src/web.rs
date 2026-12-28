@@ -16,7 +16,8 @@ fn agent(url: &str) -> String {
 /// curl for one download, with what they all need. It takes at most `seconds`.
 pub fn curl(url: &str, seconds: u32) -> Command {
     let mut c = Command::new("/usr/bin/curl");
-    c.args(["-q", "-sS", "--compressed", "-A", &agent(url)]);
+    // -g: addresses from a feed are taken as they are, without curl's [1-9] and {a,b}.
+    c.args(["-q", "-g", "-sS", "--compressed", "-A", &agent(url)]);
     c.args(["--max-time", &seconds.to_string(), "--url", url]);
     c
 }

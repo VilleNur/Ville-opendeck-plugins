@@ -262,8 +262,11 @@ fn cpu_ghz() -> Option<f64> {
 /// Short device name: "G502 X LIGHTSPEED" → "G502 X", "Wacom Intuos Pro M" → "Intuos Pro M".
 pub fn short_device_name(model: &str, maker: &str) -> String {
     let mut s = model.trim().to_string();
-    if !maker.is_empty() && s.to_lowercase().starts_with(&maker.to_lowercase()) {
-        s = s[maker.len()..].trim().to_string();
+    // `get` is None where the cut would split a character, such as "ä".
+    if let (Some(start), Some(rest)) = (s.get(..maker.len()), s.get(maker.len()..))
+        && start.to_lowercase() == maker.to_lowercase()
+    {
+        s = rest.trim().to_string();
     }
     for brand in ["Wacom ", "Logitech ", "Razer ", "Corsair ", "SteelSeries "] {
         if let Some(rest) = s.strip_prefix(brand) {

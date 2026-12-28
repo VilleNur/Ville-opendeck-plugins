@@ -159,7 +159,7 @@ fn flash_ms(s: &Value) -> i64 {
     match opt(s, "flash", "60") {
         "off" => 0,
         "always" => i64::MAX,
-        n => n.parse::<i64>().unwrap_or(60) * 1000,
+        n => n.parse::<i64>().unwrap_or(60).saturating_mul(1000),
     }
 }
 fn flashing(st: State, s: &Value, now: i64) -> bool {
