@@ -18,6 +18,8 @@ Six native Rust plugins for [OpenDeck](https://github.com/nekename/OpenDeck), ma
 | [**System Monitor**](#system-monitor) | A small task manager on one dial or key: processor, graphics card, memory, network, disk, temperatures and the batteries of wireless devices | An AMD graphics card for the GPU pages |
 | [**Message & Update Alerts**](#message--update-alerts) | One key that counts new WhatsApp, Telegram and mail notifications and shows waiting system updates | The apps it was made for: ZapFast, Telegram Desktop, MailCraft and Arch-Update |
 
+A seventh key, **Next Class**, is in [Turku Classes](https://github.com/VilleNur/turku-classes), an app for students in Turku: it shows your next class and its room.
+
 They are tested on one computer: Arch Linux (CachyOS), OpenDeck 2.14 from a normal package, an AMD graphics card and a Stream Deck+. Other set-ups may need changes. This is a hobby project, not connected to Elgato, OpenDeck, the weather services or the makers of the apps and games named here.
 
 **The weather warnings are a convenience, not a safety system.** A key can be late, wrong or offline. For decisions that matter, use the official service of your country.
@@ -49,7 +51,7 @@ OpenDeck's **action list** only refreshes when OpenDeck restarts or when a plugi
 
 Use `./install.sh --no-load` to build and copy without touching the running OpenDeck.
 
-To install only some of them, open those files of `dist/` in the Plugin Manager after `./install.sh --no-load`, or delete the folders of the others from `~/.config/opendeck/plugins/`.
+The script installs all six. To keep only some, delete the folders of the others from `~/.config/opendeck/plugins/` afterwards and restart OpenDeck.
 
 **To uninstall:** remove the plugins in OpenDeck's Plugin Manager, and run `systemctl --user disable --now deck-health.timer`. What they saved is in `~/.local/state/deckplugins/` and `~/.cache/deck-weather/`.
 
