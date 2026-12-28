@@ -273,13 +273,19 @@ fn sound(s: &Value) -> Option<(&'static str, &'static str, Option<Duration>)> {
     };
     Some((file, volume, repeat))
 }
+fn player(volume: &str, file: &str) -> Command {
+    let mut c = Command::new("/usr/bin/paplay");
+    c.args([&format!("--volume={volume}"), file]).stdout(Stdio::null()).stderr(Stdio::null());
+    deck_sdk::end_with_plugin(&mut c);
+    c
+}
 /// Play the end sound until it is over or `stop` is set.
 fn play(s: &Value, stop: Arc<AtomicBool>) {
     let Some((file, volume, repeat)) = sound(s) else { return };
     std::thread::spawn(move || {
         let began = Instant::now();
         while !stop.load(Ordering::Relaxed) {
-            let Ok(mut child) = Command::new("/usr/bin/paplay").args([&format!("--volume={volume}"), file]).stdout(Stdio::null()).stderr(Stdio::null()).spawn() else { return };
+            let Ok(mut child) = player(volume, file).spawn() else { return };
             let mut ok = false;
             loop {
                 match child.try_wait() {
@@ -356,7 +362,7 @@ impl Timer {
 /// `TIMER_STATE` replaces the path in tests.
 fn state_file() -> PathBuf {
     std::env::var_os("TIMER_STATE").map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state/deckplugins/timer.json")
+        deck_sdk::state_home().join("deckplugins/timer.json")
     })
 }
 fn load() -> HashMap<String, Timer> {
@@ -369,7 +375,8 @@ fn save(timers: &HashMap<String, Timer>) -> std::io::Result<()> {
         timers.iter().filter(|(_, t)| t.state != State::Idle).map(|(id, t)| (id.clone(), json!({"state": t.state.to_json(), "settings": t.settings}))).collect();
     let path = state_file();
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+        // The folder may be shared when TIMER_STATE chose it.
+        if std::env::var_os("TIMER_STATE").is_some() { std::fs::create_dir_all(dir)? } else { deck_sdk::private_dir(dir)? }
     }
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, Value::Object(all).to_string())?;
@@ -381,10 +388,20 @@ fn save(timers: &HashMap<String, Timer>) -> std::io::Result<()> {
 const ASK_AFTER: Duration = Duration::from_secs(3);
 const ACTION: &str = "dev.deckplugins.timer.countdown";
 
+/// The "device.profile" and the place of a key. The profile's name may have dots too.
+fn place_of(id: &str) -> Option<(&str, &str)> {
+    let (on, place) = id.strip_suffix(".0")?.rsplit_once('.')?;
+    Some((on.strip_suffix(".Keypad")?, place))
+}
 /// Where OpenDeck saves the profile of a key, and the key's place there. A key
 /// inside another action has no place of its own.
 fn slot(id: &str) -> Option<(PathBuf, usize)> {
-    let [device, profile, "Keypad", place, "0"] = id.split('.').collect::<Vec<_>>()[..] else { return None };
+    let (on, place) = place_of(id)?;
+    let (device, profile) = on.split_once('.')?;
+    // A profile in a folder has a "/" in its name, but none leads out of the profiles.
+    if device.contains('/') || profile.split('/').any(|p| p == "..") {
+        return None;
+    }
     let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
     Some((config.join(format!("opendeck/profiles/{device}/{profile}.json")), place.parse().ok()?))
 }
@@ -406,9 +423,9 @@ fn deleted(id: &str) -> bool {
 fn moved_from(timers: &HashMap<String, Timer>, id: &str, settings: &Value) -> Option<String> {
     let mut left = timers.iter().filter(|(_, t)| t.ctx != Value::Null && t.left.is_some_and(|l| l.elapsed() < Duration::from_secs(1)));
     let (old, t) = left.next().filter(|_| left.next().is_none())?;
-    let profile = |id: &str| id.split('.').take(2).map(String::from).collect::<Vec<_>>();
+    let profile = |id: &str| id.rsplit_once(".Keypad.").map(|(on, _)| on.to_string());
     let free = timers.get(id).is_none_or(|t| t.state == State::Idle);
-    (old != id && free && t.state != State::Idle && t.settings == *settings && profile(old) == profile(id)).then(|| old.clone())
+    (old != id && free && t.state != State::Idle && t.settings == *settings && profile(old).is_some() && profile(old) == profile(id)).then(|| old.clone())
 }
 
 /// Sleep until a face can change, a timer ends or a held key becomes a hold.
@@ -648,6 +665,10 @@ mod tests {
         assert!(!no_timer_in(&json!({}), 0) && !no_timer_in(&Value::Null, 0));
         assert!(slot("d.Default.Keypad.2.0").unwrap().0.ends_with("opendeck/profiles/d/Default.json"));
         assert!(slot("d.Default.Keypad.2.1").is_none() && slot("x").is_none());
+        // Profiles may have dots in their names, and folders, but lead nowhere else.
+        assert!(slot("d.v1.5 games.Keypad.2.0").unwrap().0.ends_with("opendeck/profiles/d/v1.5 games.json"));
+        assert!(slot("d.Work/Mail.Keypad.2.0").unwrap().0.ends_with("opendeck/profiles/d/Work/Mail.json"));
+        assert!(slot("d.../../x.Keypad.2.0").is_none() && slot("d/e.P.Keypad.2.0").is_none());
     }
 
     #[test]
@@ -690,7 +711,9 @@ mod tests {
     #[test]
     fn end_sounds_exist() {
         for name in ["alarm", "bell", "chime", "ocean"] {
-            assert!(std::path::Path::new(sound(&json!({"sound": name})).unwrap().0).exists(), "{name}");
+            let file = std::path::Path::new(sound(&json!({"sound": name})).unwrap().0);
+            // Not every computer has every sound theme.
+            assert!(file.exists() || !file.parent().unwrap().exists(), "{name}");
         }
         assert!(sound(&json!({"sound": "off"})).is_none());
     }

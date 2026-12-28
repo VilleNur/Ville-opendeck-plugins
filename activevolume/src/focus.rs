@@ -81,10 +81,6 @@ pub fn start<T: Send + Sync + 'static>(tx: Sender<T>, make: fn(WindowInfo) -> T)
 
 static LOADS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-fn runtime_dir() -> std::path::PathBuf {
-    std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir)
-}
-
 fn unload(conn: &Connection, name: &str) {
     let _ = conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "unloadScript", &(name,));
 }
@@ -97,7 +93,7 @@ fn unload(conn: &Connection, name: &str) {
 /// use are kept in a small file so the next start can unload them.
 pub fn load_kwin_script(conn: &Connection) -> Result<(), String> {
     let (bus, base) = names();
-    let dir = runtime_dir();
+    let dir = deck_sdk::runtime_dir().ok_or("XDG_RUNTIME_DIR isn't set")?;
     let state = dir.join(format!("{base}.loaded"));
 
     // Unload what earlier runs (and the old fixed name) left behind.

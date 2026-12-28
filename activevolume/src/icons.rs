@@ -191,10 +191,8 @@ fn build_wmclass_index(dirs: &[PathBuf]) -> HashMap<String, PathBuf> {
             if path.extension().and_then(|x| x.to_str()) != Some("desktop") {
                 continue;
             }
-            if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                if let Some(last) = stem.rsplit('.').next() {
-                    map.entry(last.to_lowercase()).or_insert_with(|| path.clone());
-                }
+            if let Some(last) = path.file_stem().and_then(|s| s.to_str()).and_then(|s| s.rsplit('.').next()) {
+                map.entry(last.to_lowercase()).or_insert_with(|| path.clone());
             }
             if let Ok(text) = std::fs::read_to_string(&path) {
                 for line in text.lines() {
@@ -230,7 +228,13 @@ fn parse_desktop(path: &Path) -> AppMeta {
     meta
 }
 
+/// No icon is larger than this.
+const LARGEST: u64 = 5 << 20;
+
 fn rasterise_file(path: &Path) -> Option<String> {
+    if std::fs::metadata(path).ok()?.len() > LARGEST {
+        return None;
+    }
     let data = std::fs::read(path).ok()?;
     if path.extension().and_then(|e| e.to_str()) == Some("svg") {
         svg_to_png_uri(&data)

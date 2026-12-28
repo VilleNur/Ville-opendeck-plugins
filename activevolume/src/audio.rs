@@ -168,7 +168,7 @@ pub fn list_devices(kind: DeviceKind) -> Vec<Device> {
 }
 
 fn pactl(args: &[&str]) {
-    let _ = Command::new(PACTL).args(args).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    let _ = Command::new(PACTL).arg("--").args(args).stdout(Stdio::null()).stderr(Stdio::null()).status();
 }
 
 pub fn set_device_volume(kind: DeviceKind, name: &str, percent: u32) {

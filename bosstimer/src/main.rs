@@ -72,14 +72,23 @@ fn focus_game(id: &str, pids: &[u32]) -> Result<(), String> {
     use std::sync::atomic::{AtomicU32, Ordering};
     static RUNS: AtomicU32 = AtomicU32::new(0);
     let conn = zbus::blocking::Connection::session().map_err(|e| e.to_string())?;
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let path = dir.join("deckplugins-bosstimer-focus.js");
-    std::fs::write(&path, focus_script(id, pids)).map_err(|e| e.to_string())?;
     // A fresh name each time: KWin can hand back a dead copy of a reused name.
     let name = format!("deckplugins-bosstimer-focus-{}-{}", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed));
-    let path = path.to_string_lossy().to_string();
+    let file = deck_sdk::runtime_dir().ok_or("XDG_RUNTIME_DIR isn't set")?.join(format!("{name}.js"));
+    std::fs::write(&file, focus_script(id, pids)).map_err(|e| e.to_string())?;
+    let done = run_script(&conn, &file.to_string_lossy(), &name);
+    // KWin reads and runs the file after `run` returns; clean up once it has.
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(3));
+        let _ = conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "unloadScript", &(name.as_str(),));
+        let _ = std::fs::remove_file(file);
+    });
+    done
+}
+
+fn run_script(conn: &zbus::blocking::Connection, path: &str, name: &str) -> Result<(), String> {
     let reply = conn
-        .call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "loadScript", &(path.as_str(), name.as_str()))
+        .call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "loadScript", &(path, name))
         .map_err(|e| e.to_string())?;
     let script: i32 = reply.body().deserialize().map_err(|e| e.to_string())?;
     if script < 0 {
@@ -87,11 +96,6 @@ fn focus_game(id: &str, pids: &[u32]) -> Result<(), String> {
     }
     conn.call_method(Some("org.kde.KWin"), format!("/Scripting/Script{script}").as_str(), Some("org.kde.kwin.Script"), "run", &())
         .map_err(|e| e.to_string())?;
-    // KWin reads and runs the file after `run` returns; unload once it has.
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(3));
-        let _ = conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "unloadScript", &(name.as_str(),));
-    });
     Ok(())
 }
 
