@@ -25,10 +25,19 @@ struct Key {
     down: Option<Instant>,
     last: String,
 }
+impl Key {
+    /// Ready to come back later, with its alerts. Nothing listens for it meanwhile,
+    /// so when it returns the tray icons are looked at afresh.
+    fn put_away(self) -> Key {
+        Key { events: self.events, cleared: self.cleared, badged: self.badged, last_alert: self.last_alert, ..Default::default() }
+    }
+}
 #[derive(Default)]
 struct Data {
     updates: Option<usize>,
     stale: bool,
+    /// The last update check from the key failed.
+    failed: bool,
     /// Message apps that aren't running, and when each was first seen missing.
     off: [bool; alerts::MSG],
     missing: [Option<i64>; alerts::MSG],
@@ -40,12 +49,14 @@ struct Data {
 }
 /// What was hidden and cleared on the keys, so that it stays so after a restart.
 fn state_file() -> std::path::PathBuf {
-    github::home(".local/state/deckplugins/alerts.json")
+    deck_sdk::state_home().join("deckplugins/alerts.json")
 }
 fn save(d: &Data) {
     let f = state_file();
     let tmp = f.with_extension("tmp");
-    let _ = fs::create_dir_all(f.parent().unwrap());
+    if let Some(dir) = f.parent() {
+        let _ = deck_sdk::private_dir(dir);
+    }
     if fs::write(&tmp, serde_json::json!({"hidden": d.hidden, "cleared": d.cleared}).to_string()).is_ok() {
         let _ = fs::rename(tmp, f);
     }
@@ -146,19 +157,23 @@ fn card(title: &str, big: &str, detail: &str, color: &str, pulse: bool) -> Strin
     wrap(&b)
 }
 fn updates(d: &mut Data, t: i64) {
-    let base = std::path::PathBuf::from(std::env::var_os("HOME").unwrap())
-        .join(".local/state/arch-update");
+    let base = deck_sdk::state_home().join("arch-update");
     d.updates = fs::read_to_string(base.join("last_updates_check"))
         .ok()
         .map(|s| s.lines().filter(|l| !l.trim().is_empty()).count());
-    d.stale = fs::read_to_string(base.join("last_updates_check_time"))
-        .ok()
-        .and_then(|s| s.lines().next()?.parse::<i64>().ok())
-        .is_none_or(|ts| t - ts > 7200);
+    let checked = fs::read_to_string(base.join("last_updates_check_time")).ok().and_then(|s| s.lines().next()?.parse::<i64>().ok());
+    d.stale = checked.is_none_or(|ts| t - ts > 7200);
+    d.failed = alerts::check_failed(alerts::failed_at(), checked);
 }
 fn main() {
     deck_sdk::leave_plugin_dir();
-    let (deck, rx) = deck_sdk::connect(&deck_sdk::Args::parse()).unwrap();
+    let (deck, rx) = match deck_sdk::connect(&deck_sdk::Args::parse()) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("failed to connect to OpenDeck: {e}");
+            std::process::exit(1);
+        }
+    };
     let (mtx, mrx) = mpsc::channel::<Msg>();
     let _ = WAKE.set(mtx.clone());
     {
@@ -191,6 +206,8 @@ fn main() {
     std::thread::spawn(move || alerts::watch_dots(looks));
     github::start();
     let mut keys: HashMap<String, Key> = HashMap::new();
+    // Keys of a profile that isn't on the deck now, with what they had counted.
+    let mut away: HashMap<String, Key> = HashMap::new();
     let mut data = restore(&fs::read(state_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default());
     let mut next = 0;
     let mut fresh: Vec<usize> = Vec::new();
@@ -208,7 +225,7 @@ fn main() {
                 let id = e.context().to_string();
                 match e.event() {
                     "willAppear" | "didReceiveSettings" => {
-                        let k = keys.entry(id.clone()).or_insert_with(|| new_key(&data, &id));
+                        let k = keys.entry(id.clone()).or_insert_with(|| away.remove(&id).unwrap_or_else(|| new_key(&data, &id)));
                         k.ctx = e.context();
                         k.s = e.settings();
                         k.last.clear();
@@ -220,7 +237,9 @@ fn main() {
                         }
                     }
                     "willDisappear" => {
-                        keys.remove(&id);
+                        if let Some(k) = keys.remove(&id) {
+                            away.insert(id, k.put_away());
+                        }
                     }
                     "keyDown" => {
                         if let Some(k) = keys.get_mut(&id) {
@@ -422,4 +441,33 @@ fn waits_for_a_late_badge() {
     assert_eq!(k.events[alerts::WA], [300]);
     alerts::follow_icon(&mut k, alerts::WA, 1, 361);
     assert!(k.events[alerts::WA].is_empty());
+}
+#[test]
+fn counts_survive_another_profile() {
+    let k = Key { events: [vec![100, 101], vec![], vec![]], last_alert: 101, since: [Some(1); 3], down: Some(Instant::now()), last: "x".into(), ..Default::default() };
+    let mut k = k.put_away();
+    assert!(k.events[alerts::WA].len() == 2 && k.since == [None; 3] && k.down.is_none() && k.last.is_empty());
+    // Read meanwhile: they go. Still unread: they stay.
+    alerts::follow_icon(&mut k, alerts::WA, 2, 500);
+    assert_eq!(k.events[alerts::WA].len(), 2);
+    alerts::follow_icon(&mut k, alerts::WA, 1, 504);
+    assert!(k.events[alerts::WA].is_empty());
+}
+#[test]
+fn a_failed_check_is_told_until_one_works() {
+    assert!(!alerts::check_failed(0, None) && !alerts::check_failed(0, Some(50)));
+    assert!(alerts::check_failed(100, None) && alerts::check_failed(100, Some(50)));
+    assert!(!alerts::check_failed(100, Some(160)));
+    let d = Data { updates: Some(0), failed: true, ..Default::default() };
+    alerts::HEALTH.store(1, Ordering::Relaxed);
+    let face = |s: Value| alerts::draw(&Key { s, ..Default::default() }, &d, 100);
+    assert!(face(serde_json::json!({})).contains("Check failed"));
+    assert!(!face(serde_json::json!({"updates": false})).contains("Check failed"));
+}
+#[test]
+fn a_quiet_tap_leaves_a_switched_off_source_alone() {
+    let mut d = Data::default();
+    let mut k = Key { s: serde_json::json!({"updates": false, "github": false, "off": false}), ..Default::default() };
+    alerts::press(&mut k, &mut d, false);
+    assert!(!alerts::CHECKING.load(Ordering::Relaxed));
 }

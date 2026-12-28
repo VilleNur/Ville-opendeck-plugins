@@ -1,7 +1,7 @@
 use super::*;
 use std::io::{BufRead, BufReader};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, Ordering};
 pub static ENABLE: AtomicU8 = AtomicU8::new(0);
 pub static HEALTH: AtomicU8 = AtomicU8::new(0);
 /// Sources counted from desktop notifications: WhatsApp, Telegram, MailCraft.
@@ -74,6 +74,9 @@ pub fn monitor(tx: mpsc::Sender<usize>, look: mpsc::Sender<Duration>) {
                     && mask & (1 << MAIL) != 0
                 {
                     // Looked up once per name: other apps' icons may change often.
+                    if mailcraft.len() > 1000 {
+                        mailcraft.clear(); // names of programs that ended long ago
+                    }
                     if !mailcraft.contains_key(sender)
                         && let Some(exe) = bus_pid(sender).and_then(exe_name)
                     {
@@ -86,7 +89,8 @@ pub fn monitor(tx: mpsc::Sender<usize>, look: mpsc::Sender<Duration>) {
             }
             let _ = child.wait();
         }
-        HEALTH.store(2, Ordering::Relaxed);
+        // Nothing to listen for is no error.
+        HEALTH.store(if ENABLE.load(Ordering::Relaxed) == 0 { 0 } else { 2 }, Ordering::Relaxed);
         super::wake();
         std::thread::sleep(Duration::from_secs(10));
     }
@@ -108,6 +112,10 @@ fn icon_sender(line: &str) -> Option<&str> {
     (f.len() >= 8 && f[0] == "sig" && f[7] == "NewIcon" && f[3].starts_with(':')).then(|| f[3])
 }
 fn bus_pid(name: &str) -> Option<u32> {
+    // Any program can register a tray icon under any name; busctl would take this for an option.
+    if name.starts_with('-') {
+        return None;
+    }
     let out = Command::new("/usr/bin/busctl")
         .args([
             "--user",
@@ -162,7 +170,7 @@ fn has_badge(size: usize, argb: &[u8]) -> bool {
     let w = size as f32;
     let (radius, ring) = (w * 0.3, w / 20.0);
     let (mut rim, mut gap) = ((0, 0), (0, 0));
-    for (i, p) in argb.chunks_exact(4).enumerate().take(size * size) {
+    for (i, p) in argb.chunks_exact(4).enumerate().take(size.saturating_mul(size)) {
         let (x, y) = ((i % size) as f32 + 0.5, (i / size) as f32 + 0.5);
         let d = (x - (w - radius)).hypot(y - radius);
         let solid = usize::from(p[0] > 128);
@@ -199,7 +207,7 @@ fn read_pixmap(item: &str) -> Option<(usize, Vec<u8>)> {
         return None;
     }
     let v: Value = serde_json::from_slice(&out.stdout).ok()?;
-    let best = v["data"].as_array()?.iter().max_by_key(|i| i[0].as_u64().unwrap_or(0) * i[1].as_u64().unwrap_or(0))?;
+    let best = v["data"].as_array()?.iter().max_by_key(|i| i[0].as_u64().unwrap_or(0).saturating_mul(i[1].as_u64().unwrap_or(0)))?;
     let bytes = best[2].as_array()?.iter().filter_map(|b| b.as_u64().map(|b| b as u8)).collect();
     Some((best[0].as_u64()? as usize, bytes))
 }
@@ -371,6 +379,18 @@ pub fn latest(k: &Key, d: &Data) -> Option<usize> {
 pub static CHECKING: AtomicBool = AtomicBool::new(false);
 /// A check just finished: the main loop rereads the update count at once.
 pub static CHECK_DONE: AtomicBool = AtomicBool::new(false);
+/// When a check from the key last failed (Unix time), or 0 if the last one worked.
+static FAILED_AT: AtomicI64 = AtomicI64::new(0);
+/// No check takes this long; without a limit "Checking" could stay for ever.
+const CHECK_LIMIT: &str = "300";
+/// Whether the last check from the key failed and none has worked since.
+/// `checked` is when Arch-Update last finished one.
+pub fn check_failed(failed_at: i64, checked: Option<i64>) -> bool {
+    failed_at != 0 && checked.is_none_or(|c| c < failed_at)
+}
+pub fn failed_at() -> i64 {
+    FAILED_AT.load(Ordering::Relaxed)
+}
 /// Shortest time "Checking" stays up, so a quick check is still seen.
 const CHECK_SHOWN: Duration = Duration::from_millis(1500);
 fn check_updates() {
@@ -380,9 +400,11 @@ fn check_updates() {
     std::thread::spawn(|| {
         let started = std::time::Instant::now();
         // The service is a oneshot, so this returns when the check has finished.
-        let _ = Command::new("systemctl")
-            .args(["--user", "start", "arch-update.service"])
-            .status();
+        let ok = Command::new("/usr/bin/timeout")
+            .args([CHECK_LIMIT, "systemctl", "--user", "start", "arch-update.service"])
+            .status()
+            .is_ok_and(|s| s.success());
+        FAILED_AT.store(if ok { 0 } else { chrono::Local::now().timestamp() }, Ordering::Relaxed);
         std::thread::sleep(CHECK_SHOWN.saturating_sub(started.elapsed()));
         CHECKING.store(false, Ordering::Relaxed);
         CHECK_DONE.store(true, Ordering::Relaxed);
@@ -451,7 +473,7 @@ pub fn press(k: &mut Key, d: &mut Data, held: bool) {
                 show_app(i);
             } else if action == "latest" && quiet(k, d) && !github::shown(d).is_empty() {
                 github::open(d);
-            } else if action == "latest" {
+            } else if action == "latest" && on(&k.s, "updates") {
                 // Nothing waiting: look for new updates instead.
                 check_updates();
             }
@@ -527,15 +549,18 @@ fn raise_script(needle: &str, pids: &[u32]) -> String {
 pub fn raise_window(needle: &str, pids: &[u32]) {
     use std::sync::atomic::AtomicU32;
     static RUNS: AtomicU32 = AtomicU32::new(0);
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let path = dir.join("deckplugins-dashboard-raise.js");
-    if fs::write(&path, raise_script(needle, pids)).is_err() {
-        return;
-    }
+    let Some(dir) = deck_sdk::runtime_dir() else { return };
     // A fresh name each time: KWin can hand back a dead copy of a reused name.
     let name = format!("deckplugins-dashboard-raise-{}-{}", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed));
+    let path = dir.join(format!("{name}.js"));
+    if fs::write(&path, raise_script(needle, pids)).is_ok() {
+        run_script(&path, &name);
+    }
+    let _ = fs::remove_file(path);
+}
+fn run_script(path: &std::path::Path, name: &str) {
     let busctl = |args: &[&str]| Command::new("/usr/bin/busctl").arg("--user").args(args).output().ok();
-    let Some(out) = busctl(&["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", &path.to_string_lossy(), &name]) else { return };
+    let Some(out) = busctl(&["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", &path.to_string_lossy(), name]) else { return };
     let Some(id) = std::str::from_utf8(&out.stdout).ok().and_then(|s| s.split_whitespace().nth(1)?.parse::<i32>().ok()) else { return };
     if id < 0 {
         return;
@@ -543,7 +568,7 @@ pub fn raise_window(needle: &str, pids: &[u32]) {
     busctl(&["call", "org.kde.KWin", &format!("/Scripting/Script{id}"), "org.kde.kwin.Script", "run"]);
     // KWin reads and runs the file after `run` returns; unload once it has.
     std::thread::sleep(Duration::from_secs(3));
-    busctl(&["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", &name]);
+    busctl(&["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", name]);
 }
 /// Whether the key is in its flashing period after a new alert (it then
 /// alternates every second, so the main loop redraws each second).
@@ -560,6 +585,8 @@ fn status(k: &Key, d: &Data) -> &'static str {
         if health == 2 { "Listen error" } else { "Connecting" }
     } else if (0..MSG).any(|i| is_off(k, d, i)) {
         "Not running"
+    } else if on(&k.s, "updates") && d.failed {
+        "Check failed"
     } else if on(&k.s, "updates") && d.stale {
         "Check stale"
     } else {
