@@ -89,7 +89,8 @@ fn asks_and_reads_the_answer() {
         std::thread::scope(|s| {
             let asked = s.spawn(|| {
                 let mut c = server.accept().unwrap().0;
-                let head: Vec<_> = BufReader::new(c.try_clone().unwrap()).lines().map_while(Result::ok).take_while(|l| !l.is_empty()).collect();
+                let head: Vec<_> =
+                    BufReader::new(c.try_clone().unwrap()).lines().map_while(Result::ok).take_while(|l| !l.is_empty()).collect();
                 write!(c, "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
                 head[0].clone()
             });

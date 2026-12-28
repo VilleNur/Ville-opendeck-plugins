@@ -45,7 +45,8 @@ impl Radars {
             s.busy = true;
             let radars = self.clone();
             std::thread::spawn(move || {
-                let result = std::panic::catch_unwind(|| api::radar(&at.0, &at.1)).unwrap_or_else(|_| Err("MET radar: worker failed".into()));
+                let result =
+                    std::panic::catch_unwind(|| api::radar(&at.0, &at.1)).unwrap_or_else(|_| Err("MET radar: worker failed".into()));
                 if let Some(s) = radars.places.lock().unwrap().get_mut(&at) {
                     s.take(result);
                 }

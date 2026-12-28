@@ -134,9 +134,7 @@ pub fn connect(args: &Args) -> Result<(Deck, Receiver<Value>), Box<dyn std::erro
     stream.set_nodelay(true)?;
     let url = format!("ws://localhost:{}", args.port);
     let (mut ws, _) = tungstenite::client::client(url.as_str(), Resume(stream)).map_err(|e| e.to_string())?;
-    ws.send(Message::text(
-        json!({"event": args.register_event, "uuid": args.plugin_uuid}).to_string(),
-    ))?;
+    ws.send(Message::text(json!({"event": args.register_event, "uuid": args.plugin_uuid}).to_string()))?;
     // Reads only start once the socket has data; the timeout just ends a burst
     // (or a frame that arrives in pieces) without blocking writes for long.
     ws.get_ref().0.set_read_timeout(Some(Duration::from_millis(8)))?;
@@ -146,9 +144,7 @@ pub fn connect(args: &Args) -> Result<(Deck, Receiver<Value>), Box<dyn std::erro
     let (wake_rx, wake_tx) = UnixStream::pair()?;
     wake_rx.set_nonblocking(true)?;
     wake_tx.set_nonblocking(true)?;
-    std::thread::Builder::new()
-        .name("deck-io".into())
-        .spawn(move || io_loop(ws, wake_rx, out_rx, in_tx))?;
+    std::thread::Builder::new().name("deck-io".into()).spawn(move || io_loop(ws, wake_rx, out_rx, in_tx))?;
 
     Ok((Deck { tx: out_tx, wake: Arc::new(wake_tx), plugin_uuid: args.plugin_uuid.clone() }, in_rx))
 }
@@ -178,14 +174,15 @@ fn wait(sock: &TcpStream, wake: &UnixStream) -> bool {
 }
 
 fn io_loop(mut ws: WebSocket<Resume<TcpStream>>, wake: UnixStream, out_rx: Receiver<String>, in_tx: Sender<Value>) {
-    let mut wall=std::time::SystemTime::now();
-    let mut mono=std::time::Instant::now();
+    let mut wall = std::time::SystemTime::now();
+    let mut mono = std::time::Instant::now();
     loop {
         if mono.elapsed() >= Duration::from_secs(1) {
-            if wall.elapsed().unwrap_or_default()>mono.elapsed()+Duration::from_secs(3) {
-                let _=in_tx.send(json!({"event":"systemDidWakeUp"}));
+            if wall.elapsed().unwrap_or_default() > mono.elapsed() + Duration::from_secs(3) {
+                let _ = in_tx.send(json!({"event":"systemDidWakeUp"}));
             }
-            wall=std::time::SystemTime::now();mono=std::time::Instant::now();
+            wall = std::time::SystemTime::now();
+            mono = std::time::Instant::now();
         }
         // tungstenite may already hold a complete frame from the last read, so
         // read until the socket runs dry before waiting again.
@@ -201,9 +198,7 @@ fn io_loop(mut ws: WebSocket<Resume<TcpStream>>, wake: UnixStream, out_rx: Recei
                 }
                 Ok(Message::Close(_)) => std::process::exit(0),
                 Ok(_) => {}
-                Err(tungstenite::Error::Io(e))
-                    if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) =>
-                {
+                Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
                     readable = false
                 }
                 Err(e) => {
@@ -291,22 +286,37 @@ pub mod base64_lite {
     }
 }
 
-pub fn accent(s:&Value)->Option<&str>{
- let c=s["accent"].as_str()?;
- (c.len()==7 && c.starts_with('#') && c[1..].bytes().all(|b|b.is_ascii_hexdigit())).then_some(c)
+pub fn accent(s: &Value) -> Option<&str> {
+    let c = s["accent"].as_str()?;
+    (c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())).then_some(c)
 }
-pub fn style(mut svg:String,s:&Value)->String{
- if let Some(c)=accent(s){svg=frame(svg,c);}
- let font=match s["font"].as_str(){Some("mono")=>"Noto Sans Mono",Some("sans")=>"Noto Sans",_=>return svg};
- svg.replace("font-family=\"Noto Sans,", &format!("font-family=\"{font},")).replace("font-family=\"Noto Sans\"", &format!("font-family=\"{font}\""))
+pub fn style(mut svg: String, s: &Value) -> String {
+    if let Some(c) = accent(s) {
+        svg = frame(svg, c);
+    }
+    let font = match s["font"].as_str() {
+        Some("mono") => "Noto Sans Mono",
+        Some("sans") => "Noto Sans",
+        _ => return svg,
+    };
+    svg.replace("font-family=\"Noto Sans,", &format!("font-family=\"{font},"))
+        .replace("font-family=\"Noto Sans\"", &format!("font-family=\"{font}\""))
 }
-pub fn frame(mut svg:String,c:&str)->String{
- if let Some(i)=svg.rfind("</svg>"){svg.insert_str(i,&format!(r#"<rect x="3" y="3" width="138" height="138" rx="14" fill="none" stroke="{c}" stroke-width="5"/>"#));}
- svg
+pub fn frame(mut svg: String, c: &str) -> String {
+    if let Some(i) = svg.rfind("</svg>") {
+        svg.insert_str(i, &format!(r#"<rect x="3" y="3" width="138" height="138" rx="14" fill="none" stroke="{c}" stroke-width="5"/>"#));
+    }
+    svg
 }
-pub fn strip(mut fb:Value,s:&Value)->Value{
- if let Some(c)=accent(s){for k in ["title","label","name","title0","title1"]{if fb[k].is_object(){fb[k]["color"]=json!(c);}}}
- fb
+pub fn strip(mut fb: Value, s: &Value) -> Value {
+    if let Some(c) = accent(s) {
+        for k in ["title", "label", "name", "title0", "title1"] {
+            if fb[k].is_object() {
+                fb[k]["color"] = json!(c);
+            }
+        }
+    }
+    fb
 }
 
 /// Work from the home folder instead of the plugin's own folder. OpenDeck
@@ -371,4 +381,3 @@ pub fn separate_command(program: &str) -> std::process::Command {
     cmd.args(["--user", "--scope", "--collect", "--quiet", "--slice=app.slice", "--", program]);
     cmd
 }
-

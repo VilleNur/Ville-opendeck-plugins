@@ -44,10 +44,7 @@ pub fn face(title: &str, event: &str, time: &str, color: &str, s: &Value) -> Str
     for (j, l) in lines.iter().take(3).enumerate() {
         let y = 79 + j * 21 - lines.len().min(3) * 10 + 10;
         let size = (195 / l.chars().count().max(1)).clamp(10, 21);
-        body += &format!(
-            r#"<text x="72" y="{y}" font-size="{size}">{}</text>"#,
-            xml_escape(l)
-        );
+        body += &format!(r#"<text x="72" y="{y}" font-size="{size}">{}</text>"#, xml_escape(l));
     }
     deck_sdk::style(
         format!(
@@ -119,13 +116,9 @@ pub fn minimum(s: &Value) -> usize {
 /// Where the forecast is for. The whole of Finland needs a town of its own, and
 /// has nothing until one is chosen.
 fn forecast_query(s: &Value) -> Option<api::Query> {
-    let (lat, lon) = linked(s).map(|(_, lat, lon)| (lat, lon)).or_else(|| home::coords(&s["forecastCity"]).filter(|_| region(s) == "all"))?;
-    Some(api::Query {
-        lat: home::about(lat),
-        lon: home::about(lon),
-        temp_unit: "celsius".into(),
-        wind_unit: "ms".into(),
-    })
+    let (lat, lon) =
+        linked(s).map(|(_, lat, lon)| (lat, lon)).or_else(|| home::coords(&s["forecastCity"]).filter(|_| region(s) == "all"))?;
+    Some(api::Query { lat: home::about(lat), lon: home::about(lon), temp_unit: "celsius".into(), wind_unit: "ms".into() })
 }
 
 /// How long the last good forecast is shown when new ones fail.
@@ -179,7 +172,9 @@ impl Forecast {
 fn failed_download_keeps_the_forecast_for_a_while() {
     let thunder = || api::Weather { current: api::Current { code: 95, ..Default::default() }, ..Default::default() };
     let query = forecast_query(&serde_json::json!({"region": "FI-18"})).unwrap();
-    let risk = |f: &Forecast, now| f.weather(now).and_then(|w| Rules::new(&Value::Null).find(w, &query, None, api::WET_RATE).first().map(|r| r.name));
+    let risk = |f: &Forecast, now| {
+        f.weather(now).and_then(|w| Rules::new(&Value::Null).find(w, &query, None, api::WET_RATE).first().map(|r| r.name))
+    };
     let fail = |old, now| Forecast::new(Err("504".into()), old, now);
     let f = Forecast::new(Ok(thunder()), None, 1000);
     assert_eq!((risk(&f, 1000), f.state(1000)), (Some("Thunder"), "No risks"));
@@ -206,7 +201,8 @@ fn failed_download_keeps_the_forecast_for_a_while() {
 #[test]
 fn only_the_whole_country_has_a_town_of_its_own() {
     let tampere = serde_json::json!({"lat": 61.498, "lon": 23.76});
-    let lat = |region: &str| forecast_query(&serde_json::json!({"region": region, "forecastCity": tampere, "linkCity": false})).unwrap().lat;
+    let lat =
+        |region: &str| forecast_query(&serde_json::json!({"region": region, "forecastCity": tampere, "linkCity": false})).unwrap().lat;
     assert_eq!((lat("all").as_str(), lat("FI-18").as_str()), ("61.498", "60.17"));
     // Nothing chosen yet: no place is guessed.
     assert!(forecast_query(&serde_json::json!({"model": true, "forecastCity": tampere})).is_none());
@@ -384,7 +380,8 @@ pub fn run(deck: Deck, tx: mpsc::Sender<Msg>, rx: mpsc::Receiver<Msg>, feeds: Ar
                 }
             }
         }
-        let wanted: HashSet<_> = keys.values().filter(|k| k.settings["model"] == true).filter_map(|k| forecast_query(&k.settings)).collect();
+        let wanted: HashSet<_> =
+            keys.values().filter(|k| k.settings["model"] == true).filter_map(|k| forecast_query(&k.settings)).collect();
         // Kept for a while without a key too: its page may come back into view.
         let now = Local::now().timestamp();
         forecasts.retain(|q, f| wanted.contains(q) || f.weather(now).is_some());
@@ -392,7 +389,8 @@ pub fn run(deck: Deck, tx: mpsc::Sender<Msg>, rx: mpsc::Receiver<Msg>, feeds: Ar
             if forecasts.get(&q).is_none_or(|f| Instant::now() >= f.next) && fetching.insert(q.clone()) {
                 let tx = tx.clone();
                 std::thread::spawn(move || {
-                    let r = std::panic::catch_unwind(|| api::fetch_shared(&q, Duration::from_secs(600))).unwrap_or_else(|_| Err("forecast worker failed".into()));
+                    let r = std::panic::catch_unwind(|| api::fetch_shared(&q, Duration::from_secs(600)))
+                        .unwrap_or_else(|_| Err("forecast worker failed".into()));
                     let _ = tx.send(Msg::City(q, Box::new(r)));
                 });
             }
@@ -444,7 +442,13 @@ pub fn run(deck: Deck, tx: mpsc::Sender<Msg>, rx: mpsc::Receiver<Msg>, feeds: Ar
 }
 
 /// The key's picture, and when its warnings have to be asked for again.
-fn draw(k: &mut Key, feeds: &Arc<Feeds>, forecasts: &HashMap<api::Query, Forecast>, radars: &Arc<Radars>, now: i64) -> (String, Option<Instant>) {
+fn draw(
+    k: &mut Key,
+    feeds: &Arc<Feeds>,
+    forecasts: &HashMap<api::Query, Forecast>,
+    radars: &Arc<Radars>,
+    now: i64,
+) -> (String, Option<Instant>) {
     let Key { settings: s, choice, pos, reset, .. } = k;
     let s = &*s;
     let (target, status) = match choice {
@@ -501,7 +505,8 @@ fn draw(k: &mut Key, feeds: &Arc<Feeds>, forecasts: &HashMap<api::Query, Forecas
         "No alerts"
     };
     let label = cut(&target.label, if layout == "priority" { 17 } else { 12 });
-    let panels = matches!(layout, "sides" | "priority").then(|| panels::Panels::new(source, &label, &list, &risks, &name, forecast, official, same_place, now, s));
+    let panels = matches!(layout, "sides" | "priority")
+        .then(|| panels::Panels::new(source, &label, &list, &risks, &name, forecast, official, same_place, now, s));
     // The rest is for one card at a time.
     let agrees = |a: &Alert| same_place && risks.iter().any(|r| r.agrees(a, now));
     let both: Vec<bool> = list.iter().map(|a| agrees(a)).collect();
@@ -521,7 +526,18 @@ fn draw(k: &mut Key, feeds: &Arc<Feeds>, forecasts: &HashMap<api::Query, Forecas
         } else if both[*pos] {
             format!("!! {} {}/{count}", if future { "SOON" } else { "NOW" }, *pos + 1)
         } else {
-            format!("{} {} {}/{count}", if partial { source } else { "" }, if partial { "PART" } else if future { "SOON" } else { "NOW" }, *pos + 1)
+            format!(
+                "{} {} {}/{count}",
+                if partial { source } else { "" },
+                if partial {
+                    "PART"
+                } else if future {
+                    "SOON"
+                } else {
+                    "NOW"
+                },
+                *pos + 1
+            )
         };
         face(title.trim(), &a.event, &when(a.start, a.end, now, "%a %H:%M"), COLORS[a.level], s)
     } else if let Some(r) = risks.get(*pos - list.len()) {
@@ -640,8 +656,10 @@ fn location_modes() {
     assert_eq!(choice(&s), Choice::NoSource("New York".into()));
     // Kept from before places had a country: it is looked up first.
     assert_eq!(choice(&json!({"area": {"lat": 60.16952, "lon": 24.93545, "place": "Helsinki"}})), Choice::Looking("Helsinki".into()));
-    assert_eq!(choice(&json!({"area": {"lat": 60.16952, "lon": 24.93545, "place": "Helsinki", "country": "FI", "region": "FI-18"}})),
-        Choice::Target(Target::at("FI", 60.16952, 24.93545, Some("FI-18"), "Helsinki").unwrap()));
+    assert_eq!(
+        choice(&json!({"area": {"lat": 60.16952, "lon": 24.93545, "place": "Helsinki", "country": "FI", "region": "FI-18"}})),
+        Choice::Target(Target::at("FI", 60.16952, 24.93545, Some("FI-18"), "Helsinki").unwrap())
+    );
     assert_eq!(choice(&json!({"region": "FI-18"})), Choice::Target(Target::finland("FI-18")));
     assert_eq!(choice(&json!({})), Choice::Nothing);
 }
@@ -685,4 +703,3 @@ fn until_further_notice() {
     assert_eq!(when(now + 2 * day, now + 3 * day, now, "%a %H:%M").len(), "From Thu 16:05".len());
     assert_eq!(when(0, i64::MAX / 2, 10, "%H:%M"), "Until further notice");
 }
-

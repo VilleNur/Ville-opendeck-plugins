@@ -34,14 +34,42 @@ pub enum Source {
 
 /// Countries in MeteoAlarm that don't have a better source here.
 const METEOALARM: [(&str, &str); 36] = [
-    ("AD", "andorra"), ("AT", "austria"), ("BE", "belgium"), ("BA", "bosnia-herzegovina"), ("BG", "bulgaria"),
-    ("HR", "croatia"), ("CY", "cyprus"), ("CZ", "czechia"), ("DK", "denmark"), ("EE", "estonia"),
-    ("FR", "france"), ("GR", "greece"), ("HU", "hungary"), ("IS", "iceland"), ("IE", "ireland"),
-    ("IL", "israel"), ("IT", "italy"), ("LV", "latvia"), ("LT", "lithuania"), ("LU", "luxembourg"),
-    ("MT", "malta"), ("MD", "moldova"), ("ME", "montenegro"), ("NL", "netherlands"),
-    ("MK", "republic-of-north-macedonia"), ("PL", "poland"), ("PT", "portugal"), ("RO", "romania"),
-    ("RS", "serbia"), ("SK", "slovakia"), ("SI", "slovenia"), ("ES", "spain"), ("SE", "sweden"),
-    ("CH", "switzerland"), ("UA", "ukraine"), ("GB", "united-kingdom"),
+    ("AD", "andorra"),
+    ("AT", "austria"),
+    ("BE", "belgium"),
+    ("BA", "bosnia-herzegovina"),
+    ("BG", "bulgaria"),
+    ("HR", "croatia"),
+    ("CY", "cyprus"),
+    ("CZ", "czechia"),
+    ("DK", "denmark"),
+    ("EE", "estonia"),
+    ("FR", "france"),
+    ("GR", "greece"),
+    ("HU", "hungary"),
+    ("IS", "iceland"),
+    ("IE", "ireland"),
+    ("IL", "israel"),
+    ("IT", "italy"),
+    ("LV", "latvia"),
+    ("LT", "lithuania"),
+    ("LU", "luxembourg"),
+    ("MT", "malta"),
+    ("MD", "moldova"),
+    ("ME", "montenegro"),
+    ("NL", "netherlands"),
+    ("MK", "republic-of-north-macedonia"),
+    ("PL", "poland"),
+    ("PT", "portugal"),
+    ("RO", "romania"),
+    ("RS", "serbia"),
+    ("SK", "slovakia"),
+    ("SI", "slovenia"),
+    ("ES", "spain"),
+    ("SE", "sweden"),
+    ("CH", "switzerland"),
+    ("UA", "ukraine"),
+    ("GB", "united-kingdom"),
 ];
 
 impl Source {
@@ -296,7 +324,14 @@ pub fn joined(list: &[&Alert], t: &Target) -> Vec<Alert> {
         let near = |b: &&mut Alert| !t.all && b.event == a.event && b.level == a.level && a.start <= b.end + 300 && b.start <= a.end + 300;
         match all.iter_mut().find(near) {
             Some(b) => (b.start, b.end) = (b.start.min(a.start), b.end.max(a.end)),
-            None => all.push(Alert { event: a.event.clone(), finnish: a.finnish.clone(), start: a.start, end: a.end, level: a.level, ..Default::default() }),
+            None => all.push(Alert {
+                event: a.event.clone(),
+                finnish: a.finnish.clone(),
+                start: a.start,
+                end: a.end,
+                level: a.level,
+                ..Default::default()
+            }),
         }
     }
     all
@@ -326,11 +361,7 @@ fn level(severity: &str) -> usize {
 /// Sea areas have codes of their own, and lakes (Saimaa) only a name.
 fn read_area(area: roxmltree::Node, regions: &mut Vec<String>, unknown: &mut Vec<String>) {
     let name = field(area, "areaDesc");
-    let codes: Vec<_> = area
-        .children()
-        .filter(|n| n.has_tag_name("geocode"))
-        .map(|n| (field(n, "valueName"), field(n, "value")))
-        .collect();
+    let codes: Vec<_> = area.children().filter(|n| n.has_tag_name("geocode")).map(|n| (field(n, "valueName"), field(n, "value"))).collect();
     let mut understood = codes.is_empty() && name.split(", ").all(|n| n.contains("Lake "));
     let mut missing = false;
     for (kind, value) in &codes {
@@ -361,9 +392,7 @@ fn parse_fmi(xml: &str) -> Result<Feed, String> {
     if !root.has_tag_name(("http://www.w3.org/2005/Atom", "feed")) {
         return Err("invalid feed".into());
     }
-    if field(root, "id") != "https://alerts.fmi.fi/cap/feed/atom_en-GB.xml"
-        || field(root, "updated").is_empty()
-    {
+    if field(root, "id") != "https://alerts.fmi.fi/cap/feed/atom_en-GB.xml" || field(root, "updated").is_empty() {
         return Err("unexpected FMI feed".into());
     }
     let mut alerts = vec![];
@@ -388,10 +417,7 @@ fn parse_fmi(xml: &str) -> Result<Feed, String> {
             continue;
         }
         let id = field(a, "identifier");
-        let Some(i) = a
-            .children()
-            .find(|n| n.has_tag_name("info") && field(*n, "language").starts_with("en"))
-        else {
+        let Some(i) = a.children().find(|n| n.has_tag_name("info") && field(*n, "language").starts_with("en")) else {
             unread.push(id);
             continue;
         };
@@ -428,11 +454,7 @@ fn parse_fmi(xml: &str) -> Result<Feed, String> {
         ));
     }
     Ok(Feed {
-        alerts: alerts
-            .into_iter()
-            .filter(|(id, _)| !removed.contains(id))
-            .map(|(_, a)| a)
-            .collect(),
+        alerts: alerts.into_iter().filter(|(id, _)| !removed.contains(id)).map(|(_, a)| a).collect(),
         unread: unread.iter().filter(|id| !removed.contains(*id)).count(),
     })
 }
@@ -483,10 +505,15 @@ fn parse_meteoalarm(xml: &str) -> Result<Feed, String> {
             ..Default::default()
         };
         for p in e.children().filter(|n| n.has_tag_name("polygon")) {
-            let ring: Vec<_> = p.text().unwrap_or("").split_whitespace().filter_map(|p| {
-                let (lat, lon) = p.split_once(',')?;
-                Some((lon.parse().ok()?, lat.parse().ok()?))
-            }).collect();
+            let ring: Vec<_> = p
+                .text()
+                .unwrap_or("")
+                .split_whitespace()
+                .filter_map(|p| {
+                    let (lat, lon) = p.split_once(',')?;
+                    Some((lon.parse().ok()?, lat.parse().ok()?))
+                })
+                .collect();
             a.outlines.extend((ring.len() > 2).then_some(ring));
         }
         // France and Hungary give another kind of code, but the link always has this one.
@@ -690,7 +717,8 @@ fn fetch(source: &Source, url: &str, etag: &str) -> Result<Option<(Feed, String)
         Some(("200", new)) => {
             let feed = source.parse(std::str::from_utf8(&o.stdout[..end]).map_err(|e| e.to_string())?)?;
             let new = new.trim();
-            let good = new.len() <= 256 && new.bytes().all(|b| (0x20..0x7f).contains(&b)) && (new.starts_with('"') || new.starts_with("W/\""));
+            let good =
+                new.len() <= 256 && new.bytes().all(|b| (0x20..0x7f).contains(&b)) && (new.starts_with('"') || new.starts_with("W/\""));
             Ok(Some((feed, if good { new.into() } else { String::new() })))
         }
         Some(("304", _)) if !etag.is_empty() => Ok(None),
@@ -800,7 +828,8 @@ impl Feeds {
             s.busy = true;
             let (feeds, source, etag) = (self.clone(), source.clone(), s.tag().to_string());
             std::thread::spawn(move || {
-                let result = std::panic::catch_unwind(|| fetch(&source, &source.url(), &etag)).unwrap_or_else(|_| Err("worker failed".into()));
+                let result =
+                    std::panic::catch_unwind(|| fetch(&source, &source.url(), &etag)).unwrap_or_else(|_| Err("worker failed".into()));
                 if let Some(s) = feeds.states.lock().unwrap().get_mut(&source) {
                     s.take(&source, result);
                 }
@@ -828,7 +857,9 @@ impl Feeds {
                 }
                 links.into_iter().filter(|l| !have.contains_key(l)).collect()
             };
-            let list = |waiting: bool| describe(&status, &target, crate::api::now_secs(), hours, minimum, &feeds.originals.lock().unwrap(), waiting);
+            let list = |waiting: bool| {
+                describe(&status, &target, crate::api::now_secs(), hours, minimum, &feeds.originals.lock().unwrap(), waiting)
+            };
             send(list(!missing.is_empty()));
             if missing.is_empty() {
                 return;
@@ -859,7 +890,15 @@ impl Feeds {
 const MOST: usize = 20;
 
 /// The list in the settings. `waiting` when more of the original texts is coming.
-fn describe(status: &Status, t: &Target, now: i64, hours: i64, minimum: usize, originals: &HashMap<String, Original>, waiting: bool) -> Value {
+fn describe(
+    status: &Status,
+    t: &Target,
+    now: i64,
+    hours: i64,
+    minimum: usize,
+    originals: &HashMap<String, Original>,
+    waiting: bool,
+) -> Value {
     let mut answer = json!({"source": t.source.full_name(), "page": t.source.page(false), "hours": hours, "stale": status.stale});
     // The NWS has no such levels: the colours are made from its severity.
     answer["ownLevels"] = matches!(t.source, Source::Nws(..)).into();
@@ -873,7 +912,8 @@ fn describe(status: &Status, t: &Target, now: i64, hours: i64, minimum: usize, o
         (true, true) => "loading",
         (true, false) => "incomplete",
         _ => "ok",
-    }.into();
+    }
+    .into();
     answer["filtered"] = filtered.into();
     answer["more"] = list.len().saturating_sub(MOST).into();
     answer["list"] = list.iter().take(MOST).map(|a| {
@@ -966,7 +1006,9 @@ mod tests {
         }
         // Nothing else may pass for "nothing new".
         assert!(ask("", "304 Not Modified", tag, "").0.is_err());
-        for (status, body) in [("200 OK", ""), ("200 OK", "<feed"), ("204 No Content", ""), ("302 Found", ""), ("500 Oops", ""), ("404 Not Found", "")] {
+        for (status, body) in
+            [("200 OK", ""), ("200 OK", "<feed"), ("204 No Content", ""), ("302 Found", ""), ("500 Oops", ""), ("404 Not Found", "")]
+        {
             assert!(ask("\"v1\"", status, tag, body).0.is_err(), "{status}");
         }
     }
@@ -992,7 +1034,8 @@ mod tests {
             event: event.into(),
             ..Default::default()
         };
-        let alerts = vec![alert("Traffic", 1, 50), alert("Wind", 1, 50), alert("Traffic", 1, 50), alert("Traffic", 2, 50), alert("Traffic", 1, 10)];
+        let alerts =
+            vec![alert("Traffic", 1, 50), alert("Wind", 1, 50), alert("Traffic", 1, 50), alert("Traffic", 2, 50), alert("Traffic", 1, 10)];
         let feed = super::Feed { alerts, ..Default::default() };
         let show = |region, minimum| {
             let (list, filtered) = feed.select(&fi(region), 20, 1, minimum);
@@ -1009,7 +1052,14 @@ mod tests {
     fn a_warning_that_goes_on_is_one() {
         let alert = |event: &str, level, start, end| super::Alert { event: event.into(), level, start, end, ..Default::default() };
         let h = 3600;
-        let all = [alert("Wind", 1, 0, h), alert("Wind", 2, h, 2 * h), alert("Wind", 1, h, 2 * h), alert("Wind", 1, 2 * h + 60, 3 * h), alert("Wind", 1, 4 * h, 5 * h), alert("Rain", 1, h, 2 * h)];
+        let all = [
+            alert("Wind", 1, 0, h),
+            alert("Wind", 2, h, 2 * h),
+            alert("Wind", 1, h, 2 * h),
+            alert("Wind", 1, 2 * h + 60, 3 * h),
+            alert("Wind", 1, 4 * h, 5 * h),
+            alert("Rain", 1, h, 2 * h),
+        ];
         let list = super::joined(&all.iter().collect::<Vec<_>>(), &fi("FI-19"));
         let short: Vec<_> = list.iter().map(|a| (a.event.as_str(), a.level, a.start / h, a.end / h)).collect();
         assert_eq!(super::joined(&all.iter().collect::<Vec<_>>(), &fi("all")).len(), 6);
@@ -1018,7 +1068,11 @@ mod tests {
     #[test]
     fn fmi_has_finnish_names() {
         // As in the feed of 2026-12-28.
-        let xml = SAMPLE.replacen("<cap:info>", "<cap:info><cap:language>fi-FI</cap:language><cap:event>Liikennesää</cap:event></cap:info><cap:info>", 1);
+        let xml = SAMPLE.replacen(
+            "<cap:info>",
+            "<cap:info><cap:language>fi-FI</cap:language><cap:event>Liikennesää</cap:event></cap:info><cap:info>",
+            1,
+        );
         let a = &super::parse_fmi(&xml).unwrap().alerts;
         assert_eq!((a[0].event.as_str(), a[0].finnish.as_str(), a[1].finnish.as_str()), ("Traffic weather", "Liikennesää", ""));
     }
@@ -1095,7 +1149,11 @@ mod tests {
     #[test]
     fn meteoalarm_by_code_or_outline() {
         // France gives a NUTS code, and the real one only in the link.
-        let link = |code: &str| format!(r#"<cap:geocode><valueName>NUTS3</valueName><value>FR826</value></cap:geocode><link href="https://meteoalarm.org?geocode=EMMA_ID:{code}" hreflang="en"/>"#);
+        let link = |code: &str| {
+            format!(
+                r#"<cap:geocode><valueName>NUTS3</valueName><value>FR826</value></cap:geocode><link href="https://meteoalarm.org?geocode=EMMA_ID:{code}" hreflang="en"/>"#
+            )
+        };
         let avignon = Target::at("FR", 43.949, 4.806, None, "Avignon").unwrap();
         let lyon = Target::at("FR", 45.764, 4.836, None, "Lyon").unwrap();
         let orange = "Orange Snow-ice Warning issued for France - Vaucluse";
@@ -1114,7 +1172,11 @@ mod tests {
         assert!(meteoalarm(&[(&link("CH001"), orange, "")]).incomplete(&zurich, NOON, 0, 1));
         // Sweden gives outlines instead.
         let square = "<cap:polygon>57,17 57,19 58,19 58,17 57,17</cap:polygon>";
-        let feed = meteoalarm(&[(square, "Yellow Wind Warning issued for Sweden - Gotland", "Severe"), (square, "Green Wind Warning issued for Sweden - Gotland", ""), (square, "Something new", "Severe")]);
+        let feed = meteoalarm(&[
+            (square, "Yellow Wind Warning issued for Sweden - Gotland", "Severe"),
+            (square, "Green Wind Warning issued for Sweden - Gotland", ""),
+            (square, "Something new", "Severe"),
+        ]);
         let visby = Target::at("SE", 57.63, 18.3, None, "Visby").unwrap();
         let list: Vec<_> = feed.select(&visby, NOON, 0, 1).0.iter().map(|a| (a.level, a.event.as_str())).collect();
         assert_eq!(list, [(2, "Vindstyrka"), (1, "Wind")]);
@@ -1131,7 +1193,12 @@ mod tests {
     fn services_asked_about_a_place() {
         use serde_json::json;
         let here = || (String::from("0"), String::from("0"));
-        let (dwd, met, nws, eccc) = (Source::Dwd(here().0, here().1), Source::MetNorway(here().0, here().1), Source::Nws(here().0, here().1), Source::Eccc(here().0, here().1));
+        let (dwd, met, nws, eccc) = (
+            Source::Dwd(here().0, here().1),
+            Source::MetNorway(here().0, here().1),
+            Source::Nws(here().0, here().1),
+            Source::Eccc(here().0, here().1),
+        );
         let show = |feed: &super::Feed| {
             let t = Target::at("US", 40.7, -74.0, None, "").unwrap();
             feed.select(&t, NOON, 48, 1).0.iter().map(|a| (a.level, a.event.clone(), a.start - NOON, a.end - NOON)).collect::<Vec<_>>()
@@ -1178,20 +1245,28 @@ mod tests {
         };
         // MeteoAlarm's own feed has no text: it is in the original.
         let link = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-france/1";
-        let entry = format!(r#"<link href="https://meteoalarm.org?geocode=EMMA_ID:FR030"/><link type="application/cap+xml" href="{link}"/><cap:sent>2026-12-28T05:00:00+00:00</cap:sent>"#);
+        let entry = format!(
+            r#"<link href="https://meteoalarm.org?geocode=EMMA_ID:FR030"/><link type="application/cap+xml" href="{link}"/><cap:sent>2026-12-28T05:00:00+00:00</cap:sent>"#
+        );
         let feed = || meteoalarm(&[(&entry, "Orange Wind Warning issued for France - Vaucluse", "")]);
         let avignon = Target::at("FR", 43.949, 4.806, None, "Avignon").unwrap();
         let first = list(feed(), &avignon, &[], true);
         assert_eq!(first["ownLevels"], false);
         assert_eq!((&first["source"], &first["state"], &first["hours"]), (&json!("EUMETNET – MeteoAlarm"), &json!("ok"), &json!(48)));
         let w = &first["list"][0];
-        assert_eq!((&w["event"], &w["level"], &w["sent"], &w["waiting"]), (&json!("Wind"), &json!(2), &json!(NOON - 7 * 3600), &json!(true)));
+        assert_eq!(
+            (&w["event"], &w["level"], &w["sent"], &w["waiting"]),
+            (&json!("Wind"), &json!(2), &json!(NOON - 7 * 3600), &json!(true))
+        );
         assert_eq!(w["title"], "Orange Wind Warning issued for France - Vaucluse");
         let cap = r#"<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><info><language>fr-FR</language><description>Vent</description></info>
             <info><language>en-GB</language><senderName>Météo-France</senderName><headline>Wind in Vaucluse</headline><description>Mistral &lt;100 km/h&gt;</description><instruction>Take care.</instruction></info></alert>"#;
         let original = parse_original(cap).unwrap();
         let w = list(feed(), &avignon, &[(link, original)], false)["list"][0].clone();
-        assert_eq!((&w["by"], &w["title"], &w["text"], &w["waiting"]), (&json!("Météo-France"), &json!("Wind in Vaucluse"), &json!("Mistral <100 km/h>\n\nTake care."), &json!(false)));
+        assert_eq!(
+            (&w["by"], &w["title"], &w["text"], &w["waiting"]),
+            (&json!("Météo-France"), &json!("Wind in Vaucluse"), &json!("Mistral <100 km/h>\n\nTake care."), &json!(false))
+        );
         assert!(parse_original("<html>").is_none());
         // Nothing is fetched from other addresses.
         let odd = entry.replace("feeds.meteoalarm.org", "example.com");

@@ -76,7 +76,11 @@ fn note_cleared(d: &mut Data, id: &str, k: &Key) -> bool {
     if d.cleared.get(id).map_or(list.is_empty(), |old| *old == list) {
         return false;
     }
-    if list.is_empty() { d.cleared.remove(id) } else { d.cleared.insert(id.into(), list) };
+    if list.is_empty() {
+        d.cleared.remove(id)
+    } else {
+        d.cleared.insert(id.into(), list)
+    };
     true
 }
 /// A key that has come (back) to the deck, with what was cleared on it.
@@ -116,16 +120,10 @@ fn on_false(s: &Value, k: &str) -> bool {
     s[k] == true
 }
 fn setting(s: &Value, k: &str, d: i64) -> i64 {
-    s[k].as_i64()
-        .or_else(|| s[k].as_str()?.parse().ok())
-        .unwrap_or(d)
-        .clamp(0, 10000000000)
+    s[k].as_i64().or_else(|| s[k].as_str()?.parse().ok()).unwrap_or(d).clamp(0, 10000000000)
 }
 fn txt(x: i32, y: i32, size: i32, color: &str, t: &str) -> String {
-    format!(
-        r#"<text x="{x}" y="{y}" font-size="{size}" fill="{color}">{}</text>"#,
-        xml_escape(t)
-    )
+    format!(r#"<text x="{x}" y="{y}" font-size="{size}" fill="{color}">{}</text>"#, xml_escape(t))
 }
 fn wrap(body: &str) -> String {
     format!(
@@ -133,18 +131,8 @@ fn wrap(body: &str) -> String {
     )
 }
 fn fit(y: i32, max: i32, c: &str, t: &str) -> String {
-    let v = if t.chars().count() > 19 {
-        t.chars().take(17).collect::<String>() + "…"
-    } else {
-        t.into()
-    };
-    txt(
-        72,
-        y,
-        (201 / v.chars().count().max(1) as i32).clamp(10, max),
-        c,
-        &v,
-    )
+    let v = if t.chars().count() > 19 { t.chars().take(17).collect::<String>() + "…" } else { t.into() };
+    txt(72, y, (201 / v.chars().count().max(1) as i32).clamp(10, max), c, &v)
 }
 fn card(title: &str, big: &str, detail: &str, color: &str, pulse: bool) -> String {
     let mut b = format!(
@@ -158,9 +146,7 @@ fn card(title: &str, big: &str, detail: &str, color: &str, pulse: bool) -> Strin
 }
 fn updates(d: &mut Data, t: i64) {
     let base = deck_sdk::state_home().join("arch-update");
-    d.updates = fs::read_to_string(base.join("last_updates_check"))
-        .ok()
-        .map(|s| s.lines().filter(|l| !l.trim().is_empty()).count());
+    d.updates = fs::read_to_string(base.join("last_updates_check")).ok().map(|s| s.lines().filter(|l| !l.trim().is_empty()).count());
     let checked = fs::read_to_string(base.join("last_updates_check_time")).ok().and_then(|s| s.lines().next()?.parse::<i64>().ok());
     d.stale = checked.is_none_or(|ts| t - ts > 7200);
     d.failed = alerts::check_failed(alerts::failed_at(), checked);
@@ -274,10 +260,7 @@ fn main() {
         github::enable(keys.values().any(|k| on(&k.s, "github")));
         data.github = github::waiting();
         for i in fresh.drain(..) {
-            for k in keys
-                .values_mut()
-                .filter(|k| on(&k.s, alerts::IDS[i]))
-            {
+            for k in keys.values_mut().filter(|k| on(&k.s, alerts::IDS[i])) {
                 k.events[i].push(t);
                 k.badged[i] = false;
                 k.last_alert = t;
@@ -360,10 +343,7 @@ fn sleeps_until_needed() {
 #[test]
 fn alert_clear() {
     let mut k = Key { events: [vec![1, 2], vec![3], vec![]], ..Default::default() };
-    let mut d = Data {
-        updates: Some(4),
-        ..Default::default()
-    };
+    let mut d = Data { updates: Some(4), ..Default::default() };
     assert_eq!(alerts::latest(&k, &d), Some(1));
     alerts::press(&mut k, &mut d, true);
     assert_eq!(alerts::counts(&k, &d), [0, 0, 0, 4]);
@@ -442,7 +422,14 @@ fn waits_for_a_late_badge() {
 }
 #[test]
 fn counts_survive_another_profile() {
-    let k = Key { events: [vec![100, 101], vec![], vec![]], last_alert: 101, since: [Some(1); 3], down: Some(Instant::now()), last: "x".into(), ..Default::default() };
+    let k = Key {
+        events: [vec![100, 101], vec![], vec![]],
+        last_alert: 101,
+        since: [Some(1); 3],
+        down: Some(Instant::now()),
+        last: "x".into(),
+        ..Default::default()
+    };
     let mut k = k.put_away();
     assert!(k.events[alerts::WA].len() == 2 && k.since == [None; 3] && k.down.is_none() && k.last.is_empty());
     // Read meanwhile: they go. Still unread: they stay.

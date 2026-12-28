@@ -123,10 +123,24 @@ pub fn draw(inst: &Instance, w: &Weather, page: &str, radar: Option<&Radar>, ris
     let alone = list.len() == 1;
     // At 14:55 the hour from now is 16:00, not 15:00. The first of `hours` has begun.
     let late = usize::from(api::minutes_of(&api::local_minute_string(w.utc_offset)) % 60 >= 30);
-    let of_hour = |h: &Hour, code: u32, time: &str, color| Cell::Hour { head: hhmm(time).into(), color, code, is_day: h.is_day, temp: h.temp, pop: h.pop };
+    let of_hour = |h: &Hour, code: u32, time: &str, color| Cell::Hour {
+        head: hhmm(time).into(),
+        color,
+        code,
+        is_day: h.is_day,
+        temp: h.temp,
+        pop: h.pop,
+    };
     let cell = |c: &Column| {
         Some(match c {
-            Column::Now => Cell::Hour { head: tr(fi, "now", "nyt").into(), color: SUB_COLOR, code, is_day: w.current.is_day, temp: w.current.temp, pop: None },
+            Column::Now => Cell::Hour {
+                head: tr(fi, "now", "nyt").into(),
+                color: SUB_COLOR,
+                code,
+                is_day: w.current.is_day,
+                temp: w.current.temp,
+                pop: None,
+            },
             Column::Change => match &change {
                 Some(c) => {
                     let mut h = w.hour_at(&c.time)?.clone();
@@ -172,7 +186,10 @@ pub fn draw(inst: &Instance, w: &Weather, page: &str, radar: Option<&Radar>, ris
             return String::new();
         }
         // The unit is wide: small enough for "23 mm" in every column.
-        format!(r##"<text x="{x}" y="{y}" font-size="18" font-weight="700" text-anchor="middle" fill="#4fc3f7">{:.0}<tspan font-size="10" dx="1">mm</tspan></text>"##, d.precip)
+        format!(
+            r##"<text x="{x}" y="{y}" font-size="18" font-weight="700" text-anchor="middle" fill="#4fc3f7">{:.0}<tspan font-size="10" dx="1">mm</tspan></text>"##,
+            d.precip
+        )
     };
 
     if alone {
@@ -338,12 +355,21 @@ fn old_views_become_new_ones() {
         new(json!({"views": ["days", "hours"], "lat": 1})),
         json!({"views": ["aheadA", "aheadB"], "lat": 1, "aheadA1": "tomorrow", "aheadA2": "day2", "aheadA3": "day3", "aheadB1": "3h", "aheadB2": "6h", "aheadB3": "9h"})
     );
-    assert_eq!(new(json!({"views": ["now", "feels", "wind", "rainwind", "warnings", "sun"]}))["views"], json!(["current", "rainwind", "sun"]));
+    assert_eq!(
+        new(json!({"views": ["now", "feels", "wind", "rainwind", "warnings", "sun"]}))["views"],
+        json!(["current", "rainwind", "sun"])
+    );
     let s = new(json!({"views": ["days", "soon", "tomorrow"], "daysFrom": "today"}));
-    assert_eq!((&s["views"], &s["aheadA1"], &s["aheadB2"], &s["daysFrom"]), (&json!(["aheadA", "aheadB"]), &json!("today"), &json!("change"), &Value::Null));
+    assert_eq!(
+        (&s["views"], &s["aheadA1"], &s["aheadB2"], &s["daysFrom"]),
+        (&json!(["aheadA", "aheadB"]), &json!("today"), &json!("change"), &Value::Null)
+    );
     // One that is in use already stays as it is.
     let s = new(json!({"views": ["aheadA", "tomorrow"], "aheadA1": "2h"}));
-    assert_eq!((&s["views"], &s["aheadA1"], &s["aheadB1"], &s["aheadB2"]), (&json!(["aheadA", "aheadB"]), &json!("2h"), &json!("tomorrow"), &json!("none")));
+    assert_eq!(
+        (&s["views"], &s["aheadA1"], &s["aheadB1"], &s["aheadB2"]),
+        (&json!(["aheadA", "aheadB"]), &json!("2h"), &json!("tomorrow"), &json!("none"))
+    );
     for mut s in [json!({}), json!({"views": []}), json!({"views": ["current", "simple"]})] {
         assert!(!update(&mut s));
     }

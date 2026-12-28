@@ -182,7 +182,8 @@ fn gb(bytes: u64) -> String {
 }
 
 fn rate(bytes_per_s: f64, bits: bool) -> String {
-    let (v, units) = if bits { (bytes_per_s * 8.0, ["b/s", "Kb/s", "Mb/s", "Gb/s"]) } else { (bytes_per_s, ["B/s", "KB/s", "MB/s", "GB/s"]) };
+    let (v, units) =
+        if bits { (bytes_per_s * 8.0, ["b/s", "Kb/s", "Mb/s", "Gb/s"]) } else { (bytes_per_s, ["B/s", "KB/s", "MB/s", "GB/s"]) };
     let mut v = v;
     let mut i = 0;
     while v >= 1000.0 && i < 3 {
@@ -229,7 +230,10 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
     let n = o.window;
     match view {
         "cpu" => {
-            let load = std::fs::read_to_string("/proc/loadavg").ok().and_then(|l| l.split_whitespace().next().map(String::from)).unwrap_or_default();
+            let load = std::fs::read_to_string("/proc/loadavg")
+                .ok()
+                .and_then(|l| l.split_whitespace().next().map(String::from))
+                .unwrap_or_default();
             Page::Detail(Box::new(Detail {
                 title: "CPU".into(),
                 badge: temp(s.cpu_temp, o),
@@ -282,7 +286,10 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                     series2: None,
                 }))
             }
-            None => Page::Rows("GPU".into(), vec![Row { label: "No GPU data".into(), value: String::new(), frac: None, color: C_GPU, value_color: C_SUB }]),
+            None => Page::Rows(
+                "GPU".into(),
+                vec![Row { label: "No GPU data".into(), value: String::new(), frac: None, color: C_GPU, value_color: C_SUB }],
+            ),
         },
         "vram" => match &s.gpu {
             Some(g) if g.vram_total > 0 => {
@@ -303,7 +310,10 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                     series2: None,
                 }))
             }
-            _ => Page::Rows("VRAM".into(), vec![Row { label: "No GPU data".into(), value: String::new(), frac: None, color: C_VRAM, value_color: C_SUB }]),
+            _ => Page::Rows(
+                "VRAM".into(),
+                vec![Row { label: "No GPU data".into(), value: String::new(), frac: None, color: C_VRAM, value_color: C_SUB }],
+            ),
         },
         "ram" => {
             let frac = if s.mem_total > 0 { s.mem_used as f64 / s.mem_total as f64 } else { 0.0 };
@@ -370,14 +380,26 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
         "temps" => {
             let gpu_hot = s.gpu.as_ref().and_then(|g| g.junction.or(g.edge));
             let vram = s.gpu.as_ref().and_then(|g| g.mem_temp);
-            let candidates = [("CPU", s.cpu_temp, o.cpu_warn), ("GPU hot spot", gpu_hot, o.gpu_warn), ("SSD", s.nvme_temp, 70.0), ("RAM", s.ram_temp, 75.0), ("VRAM", vram, 95.0)];
+            let candidates = [
+                ("CPU", s.cpu_temp, o.cpu_warn),
+                ("GPU hot spot", gpu_hot, o.gpu_warn),
+                ("SSD", s.nvme_temp, 70.0),
+                ("RAM", s.ram_temp, 75.0),
+                ("VRAM", vram, 95.0),
+            ];
             let rows: Vec<Row> = candidates
                 .into_iter()
                 .filter(|(_, t, _)| t.is_some())
                 .take(4)
                 .map(|(label, t, warn)| {
                     let c = temp_color(t, warn);
-                    Row { label: label.into(), value: temp(t, o), frac: t.map(|v| v / 100.0), color: if c == C_TEXT { C_CPU } else { c }, value_color: c }
+                    Row {
+                        label: label.into(),
+                        value: temp(t, o),
+                        frac: t.map(|v| v / 100.0),
+                        color: if c == C_TEXT { C_CPU } else { c },
+                        value_color: c,
+                    }
                 })
                 .collect();
             Page::Rows("Temps".into(), rows)
@@ -387,7 +409,16 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
             let rows = if s.top.is_empty() {
                 vec![Row { label: "Measuring…".into(), value: String::new(), frac: None, color: C_CPU, value_color: C_SUB }]
             } else {
-                s.top.iter().map(|(name, pct)| Row { label: name.clone(), value: format!("{pct:.1}%"), frac: Some(pct / top), color: C_CPU, value_color: C_TEXT }).collect()
+                s.top
+                    .iter()
+                    .map(|(name, pct)| Row {
+                        label: name.clone(),
+                        value: format!("{pct:.1}%"),
+                        frac: Some(pct / top),
+                        color: C_CPU,
+                        value_color: C_TEXT,
+                    })
+                    .collect()
             };
             Page::Rows("Top apps".into(), rows)
         }
@@ -408,7 +439,13 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                             Some(p) => format!("{}{p:.0}%", if b.charging { "⚡" } else { "" }),
                             None => "?".into(),
                         };
-                        Row { label: b.name.clone(), value, frac: b.pct.map(|p| p / 100.0), color, value_color: if color == C_GPU { C_TEXT } else { color } }
+                        Row {
+                            label: b.name.clone(),
+                            value,
+                            frac: b.pct.map(|p| p / 100.0),
+                            color,
+                            value_color: if color == C_GPU { C_TEXT } else { color },
+                        }
                     })
                     .collect()
             };
@@ -425,7 +462,13 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
             }];
             if let Some(g) = &s.gpu {
                 let hot = g.junction.or(g.edge);
-                rows.push(Row { label: "GPU".into(), value: format!("{:.0}%  {}", g.busy, temp_short(hot, o)), frac: Some(g.busy / 100.0), color: C_GPU, value_color: temp_color(hot, o.gpu_warn) });
+                rows.push(Row {
+                    label: "GPU".into(),
+                    value: format!("{:.0}%  {}", g.busy, temp_short(hot, o)),
+                    frac: Some(g.busy / 100.0),
+                    color: C_GPU,
+                    value_color: temp_color(hot, o.gpu_warn),
+                });
             }
             let mf = if s.mem_total > 0 { s.mem_used as f64 / s.mem_total as f64 } else { 0.0 };
             rows.push(Row { label: "RAM".into(), value: gb(s.mem_used), frac: Some(mf), color: C_RAM, value_color: C_TEXT });
@@ -544,7 +587,10 @@ fn key_label(label: &str, avail: f64) -> (String, f64) {
 
 fn key_svg(page: &Page, dots: (usize, usize)) -> String {
     let t = |x: f64, y: f64, size: f64, anchor: &str, color: &str, s: &str| {
-        format!(r#"<text x="{x}" y="{y}" font-size="{size:.1}" font-weight="700" text-anchor="{anchor}" fill="{color}">{}</text>"#, xml_escape(s))
+        format!(
+            r#"<text x="{x}" y="{y}" font-size="{size:.1}" font-weight="700" text-anchor="{anchor}" fill="{color}">{}</text>"#,
+            xml_escape(s)
+        )
     };
     let mut body = String::new();
     match page {
@@ -676,7 +722,8 @@ impl App {
                 inst.layout = layout;
                 inst.last.clear();
             }
-            let fb=deck_sdk::strip(fb,&inst.settings); let sig = fb.to_string();
+            let fb = deck_sdk::strip(fb, &inst.settings);
+            let sig = fb.to_string();
             if sig != inst.last {
                 self.deck.set_feedback(&inst.context, fb);
                 inst.last = sig;
@@ -729,7 +776,10 @@ impl App {
             other => other.to_string(),
         };
         match ev.event() {
-            "systemDidWakeUp"=>{self.last_sample=None; self.sampler=Sampler::new();},
+            "systemDidWakeUp" => {
+                self.last_sample = None;
+                self.sampler = Sampler::new();
+            }
             "willAppear" => {
                 let first = self.instances.is_empty();
                 self.instances.insert(

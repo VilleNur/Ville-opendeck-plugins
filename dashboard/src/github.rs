@@ -40,7 +40,12 @@ pub fn start() {
     let reader = std::thread::spawn(|| {
         loop {
             if ENABLED.load(Ordering::Relaxed)
-                && let Ok(out) = Command::new("/usr/bin/timeout").arg("30").arg(home(".local/bin/github-updates")).arg("status").stderr(Stdio::null()).output()
+                && let Ok(out) = Command::new("/usr/bin/timeout")
+                    .arg("30")
+                    .arg(home(".local/bin/github-updates"))
+                    .arg("status")
+                    .stderr(Stdio::null())
+                    .output()
                 && let Some(new) = parse(&out.stdout)
             {
                 let mut old = WAITING.lock().unwrap();
@@ -91,7 +96,9 @@ fn command(d: &Data) -> Vec<String> {
 }
 pub fn open(d: &Data) {
     let cmd = command(d);
-    if let Ok(mut child) = deck_sdk::separate_command(&cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+    if let Ok(mut child) =
+        deck_sdk::separate_command(&cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+    {
         std::thread::spawn(move || {
             let _ = child.wait();
         });

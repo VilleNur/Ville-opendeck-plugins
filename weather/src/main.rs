@@ -325,11 +325,7 @@ fn weekday_name(date: &str, fi: bool) -> &'static str {
 fn short_date(date: &str) -> String {
     // "2026-12-17" → "17.12."
     let p: Vec<&str> = date.get(..10).unwrap_or("").split('-').collect();
-    if p.len() == 3 {
-        format!("{}.{}.", p[2].trim_start_matches('0'), p[1].trim_start_matches('0'))
-    } else {
-        String::new()
-    }
+    if p.len() == 3 { format!("{}.{}.", p[2].trim_start_matches('0'), p[1].trim_start_matches('0')) } else { String::new() }
 }
 
 /// A setting that has to be one of these; the first if it isn't.
@@ -356,20 +352,16 @@ fn nowcast_text(n: &Nowcast, fi: bool, short: bool) -> String {
         PrecipKind::Snow => tr(fi, "Snow", "Lumisade"),
     };
     match n {
-        Nowcast::Ending { kind: k, at: t } => {
-            match (fi, short) {
-                (true, _) => format!("{} {approx}{t} asti", kind(*k)),
-                (false, true) => format!("{} till {t}", kind(*k)),
-                (false, false) => format!("{} until ~{t}", kind(*k)),
-            }
-        }
-        Nowcast::Lasting { kind: k, hours } => {
-            match (fi, short) {
-                (true, true) => format!("{} {hours}+ h", kind(*k)),
-                (true, false) => format!("{} jatkuu {hours}+ h", kind(*k)),
-                (false, _) => format!("{} for {hours}+ h", kind(*k)),
-            }
-        }
+        Nowcast::Ending { kind: k, at: t } => match (fi, short) {
+            (true, _) => format!("{} {approx}{t} asti", kind(*k)),
+            (false, true) => format!("{} till {t}", kind(*k)),
+            (false, false) => format!("{} until ~{t}", kind(*k)),
+        },
+        Nowcast::Lasting { kind: k, hours } => match (fi, short) {
+            (true, true) => format!("{} {hours}+ h", kind(*k)),
+            (true, false) => format!("{} jatkuu {hours}+ h", kind(*k)),
+            (false, _) => format!("{} for {hours}+ h", kind(*k)),
+        },
         Nowcast::Starting { kind: k, minutes, at } => {
             let m = ((*minutes + 4) / 5 * 5).max(5);
             match (m <= 60, fi) {
@@ -503,7 +495,9 @@ fn now_line(inst: &Instance, w: &Weather, what: &str, code: u32, y: f64, size: f
             let feels = format!("{} {}", tr(fi, "Feels", "Tuntuu"), temp(c.feels, false, fi));
             let humidity = pct(Some(c.humidity), fi);
             let drop = format!(r##"<path d="M94 {} c5 7 7 10 7 13 a7 7 0 0 1 -14 0 c0 -3 2 -6 7 -13z" fill="#4fc3f7"/>"##, y - 18.0);
-            return text(5.0, y, fit_in(&feels, 20.0, 79.0), 700, "start", color, &feels) + &drop + &text(141.0, y, fit_in(&humidity, 18.0, 37.0), 700, "end", color, &humidity);
+            return text(5.0, y, fit_in(&feels, 20.0, 79.0), 700, "start", color, &feels)
+                + &drop
+                + &text(141.0, y, fit_in(&humidity, 18.0, 37.0), 700, "end", color, &humidity);
         }
         "feels" => format!("{} {}", tr(fi, "Feels", "Tuntuu"), temp(c.feels, inst.decimals(), fi)),
         "words" => icons::label(code, fi).into(),
@@ -547,7 +541,11 @@ fn rain_bars(w: &Weather, radar: Option<&api::Radar>, span: i64, base: f64, top:
         let px = |m: i64| 10.0 + m as f64 * 124.0 / span as f64;
         let gap = if q.minutes > 5 { 3.0 } else { 1.0 };
         let width = (px(b) - px(a) - gap).max(1.0);
-        s += &format!(r#"<rect x="{:.1}" y="{:.1}" width="{width:.1}" height="{h:.1}" rx="1" fill="{color}"/>"#, px(a) + gap / 2.0, base - h);
+        s += &format!(
+            r#"<rect x="{:.1}" y="{:.1}" width="{width:.1}" height="{h:.1}" rx="1" fill="{color}"/>"#,
+            px(a) + gap / 2.0,
+            base - h
+        );
     }
     let y = base + 18.0;
     if drawn {
@@ -566,7 +564,8 @@ fn now_top(inst: &Instance, w: &Weather, code: u32) -> String {
     let t = temp(w.current.temp, inst.decimals(), inst.fi());
     let base = if inst.decimals() { 32.0 } else { 40.0 };
     let (icon_y, icon, room) = if temp_size(&t, base, 79.0, inst.mono()) == base { (4.0, 66.0, 79.0) } else { (10.0, 54.0, 87.0) };
-    icon_at(code, w.current.is_day, 2.0, icon_y, icon) + &text(140.0, 52.0, temp_size(&t, base, room, inst.mono()), 700, "end", "#ffffff", &t)
+    icon_at(code, w.current.is_day, 2.0, icon_y, icon)
+        + &text(140.0, 52.0, temp_size(&t, base, room, inst.mono()), 700, "end", "#ffffff", &t)
 }
 
 /// The key as it is sent: with the frame and font from the settings.
@@ -589,12 +588,14 @@ fn render_key(inst: &Instance, entry: Option<&Entry>, warned: Option<&Official>,
     let Some(w) = now.or_else(|| entry.filter(|_| later)?.weather(KEEP_LATER)) else {
         if inst.query().is_none() {
             let (head, sub) = ask_for_place(fi);
-            let body = text(72.0, 70.0, fit(head, HEAD), 700, "middle", LABEL_COLOR, head) + &text(72.0, 102.0, fit(sub, SUB), 700, "middle", SUB_COLOR, sub);
+            let body = text(72.0, 70.0, fit(head, HEAD), 700, "middle", LABEL_COLOR, head)
+                + &text(72.0, 102.0, fit(sub, SUB), 700, "middle", SUB_COLOR, sub);
             return key_frame(&body, true, false);
         }
         let (msg, since) = entry.map_or((tr(fi, "Loading…", "Ladataan…"), None), |e| e.missing(fi));
         let sub = since.unwrap_or(place);
-        let body = text(72.0, 70.0, HEAD, 700, "middle", LABEL_COLOR, msg) + &text(72.0, 102.0, fit(&sub, SUB), 700, "middle", SUB_COLOR, &sub);
+        let body =
+            text(72.0, 70.0, HEAD, 700, "middle", LABEL_COLOR, msg) + &text(72.0, 102.0, fit(&sub, SUB), 700, "middle", SUB_COLOR, &sub);
         return key_frame(&body, true, false);
     };
     let warn = entry.map(|e| e.error.is_some()).unwrap_or(false);
@@ -617,7 +618,8 @@ fn render_key(inst: &Instance, entry: Option<&Entry>, warned: Option<&Official>,
                 + &match (inst.rain_soon(w, radar), &risk) {
                     // A risk moves up when rain has the bottom line.
                     (Some(n), risk) => {
-                        risk.as_ref().map_or_else(middle, |r| line(r, 97.0, 24.0, "#ffffff")) + &line(&nowcast_text(&n, fi, true), 131.0, 21.0, NOWCAST_COLOR)
+                        risk.as_ref().map_or_else(middle, |r| line(r, 97.0, 24.0, "#ffffff"))
+                            + &line(&nowcast_text(&n, fi, true), 131.0, 21.0, NOWCAST_COLOR)
                     }
                     (None, Some(r)) => middle() + &line(r, 131.0, 21.0, "#ffffff"),
                     (None, None) => middle() + &now_line(inst, w, inst.s("line2").unwrap_or("wind"), code, 131.0, 21.0, SUB_COLOR),
@@ -883,20 +885,27 @@ impl App {
         let entry = inst.query().and_then(|q| self.cache.get(&q));
         // Asked for only by those that show it, as this may start a download.
         let risky = inst.settings["risk"] == true && entry.and_then(|e| e.data.as_ref()).is_some_and(Weather::falls_soon);
-        let shows_rain = risky || inst.is_dial() || inst.views().iter().any(|v| match *v {
-            "current" | "rainwind" | "simple" => true,
-            "sun" => false,
-            page => ahead::uses_radar(&inst.settings, page),
-        });
-        let radar = coords(&inst.settings).filter(|_| shows_rain && inst.settings["radar"] != false).and_then(|(lat, lon)| self.radars.get(lat, lon));
+        let shows_rain = risky
+            || inst.is_dial()
+            || inst.views().iter().any(|v| match *v {
+                "current" | "rainwind" | "simple" => true,
+                "sun" => false,
+                page => ahead::uses_radar(&inst.settings, page),
+            });
+        let radar = coords(&inst.settings)
+            .filter(|_| shows_rain && inst.settings["radar"] != false)
+            .and_then(|(lat, lon)| self.radars.get(lat, lon));
         let radar = radar.as_ref();
         let zone = entry.and_then(|e| e.data.as_ref()).map(|w| w.utc_offset);
         let warned = inst.official().then(|| official(inst, &self.feeds, zone));
         if inst.is_dial() {
             let mut fb = render_strip(inst, entry, warned.as_ref(), radar);
             // Further on the title is the time, and only turns orange.
-            if inst.dial_pos == 0 && entry.is_some_and(|e|e.error.is_some() && e.weather(warnings::KEEP_FORECAST).is_some()){fb["title"]["value"]=json!(tr(inst.fi(),"Stale weather","Vanha säätieto"));}
-            let fb=deck_sdk::strip(fb,&inst.settings); let sig = fb.to_string();
+            if inst.dial_pos == 0 && entry.is_some_and(|e| e.error.is_some() && e.weather(warnings::KEEP_FORECAST).is_some()) {
+                fb["title"]["value"] = json!(tr(inst.fi(), "Stale weather", "Vanha säätieto"));
+            }
+            let fb = deck_sdk::strip(fb, &inst.settings);
+            let sig = fb.to_string();
             if sig != inst.last_render {
                 self.deck.set_feedback(&inst.context, fb);
                 self.instances.get_mut(ctx).unwrap().last_render = sig;
@@ -1269,7 +1278,8 @@ mod tests {
         let mut app = App { deck, jobs, instances: HashMap::new(), cache: HashMap::new(), home, feeds, radars };
         let event = |name: &str, ctx: &str, settings: Value| json!({"event": name, "context": ctx, "payload": {"settings": settings}});
         let sent = || sent.try_iter().map(|m| serde_json::from_str::<Value>(&m).unwrap()).collect::<Vec<_>>();
-        let saved = |msgs: &[Value], name: &str| msgs.iter().filter(|m| m["event"] == name).map(|m| m["payload"].clone()).collect::<Vec<_>>();
+        let saved =
+            |msgs: &[Value], name: &str| msgs.iter().filter(|m| m["event"] == name).map(|m| m["payload"].clone()).collect::<Vec<_>>();
         app.handle_deck(event("willAppear", "a", json!({"views": ["current"]})));
         app.handle_deck(event("willAppear", "b", json!({"place": "Home"})));
         app.handle_deck(event("didReceiveGlobalSettings", "", json!({})));
@@ -1337,9 +1347,16 @@ mod tests {
                         inst.settings[format!("aheadA{}", i + 1)] = json!(page.get(i).unwrap_or(&"none"));
                     }
                     // Far in the future, so these are the next hours whatever the time is.
-                    let hourly = (0..10).map(|h| Hour { time: format!("9999-01-01T{h:02}:00"), temp: v, code: 3, ..Default::default() }).collect();
-                    let daily = (1..5).map(|d| api::Day { date: format!("9999-01-{d:02}"), tmax: v, tmin: v, ..Default::default() }).collect();
-                    let data = Weather { current: Current { temp: v, feels: v, code, is_day: true, ..Default::default() }, hourly, daily, ..Default::default() };
+                    let hourly =
+                        (0..10).map(|h| Hour { time: format!("9999-01-01T{h:02}:00"), temp: v, code: 3, ..Default::default() }).collect();
+                    let daily =
+                        (1..5).map(|d| api::Day { date: format!("9999-01-{d:02}"), tmax: v, tmin: v, ..Default::default() }).collect();
+                    let data = Weather {
+                        current: Current { temp: v, feels: v, code, is_day: true, ..Default::default() },
+                        hourly,
+                        daily,
+                        ..Default::default()
+                    };
                     render_key(&inst, Some(&Entry { data: Some(data), ..Default::default() }), None, None)
                 };
                 let draw = |view: &str, code| render(view, code, &[]);
@@ -1347,15 +1364,37 @@ mod tests {
                 let (t, whole) = (temp(v, dec, false), temp(v, false, false));
                 for code in [0, 2, 3, 45, 73, 95] {
                     let now = draw("current", code);
-                    let icon: f64 = now.split_once("<svg x=\"2\"").unwrap().1.split_once("width=\"").unwrap().1.split('"').next().unwrap().parse().unwrap();
+                    let icon: f64 = now
+                        .split_once("<svg x=\"2\"")
+                        .unwrap()
+                        .1
+                        .split_once("width=\"")
+                        .unwrap()
+                        .1
+                        .split('"')
+                        .next()
+                        .unwrap()
+                        .parse()
+                        .unwrap();
                     // Beside the text, fog is the widest icon: 57.75 of its 64 units.
                     assert!(edges(&now, &t, mono).0 > 2.0 + icon * 57.75 / 64.0, "{t} is on icon {code}, mono {mono}");
                 }
                 let (left, right) = edges(&draw("simple", 3), &t, mono);
                 assert!(left > 5.5 && right < 138.5, "{t} does not fit the simple view: {left}..{right}, mono {mono}");
-                for page in [vec!["now", "1h", "tomorrow"], vec!["tomorrow", "3h", "day2"], vec!["now", "change"], vec!["now", "tomorrow"], vec!["change"], vec!["tomorrow"]] {
+                for page in [
+                    vec!["now", "1h", "tomorrow"],
+                    vec!["tomorrow", "3h", "day2"],
+                    vec!["now", "change"],
+                    vec!["now", "tomorrow"],
+                    vec!["change"],
+                    vec!["tomorrow"],
+                ] {
                     let svg = draw_page(&page);
-                    let mut columns: Vec<_> = svg.split_inclusive("</text>").filter(|p| p.ends_with(&format!(">{whole}</text>"))).map(|p| edges(p, &whole, mono)).collect();
+                    let mut columns: Vec<_> = svg
+                        .split_inclusive("</text>")
+                        .filter(|p| p.ends_with(&format!(">{whole}</text>")))
+                        .map(|p| edges(p, &whole, mono))
+                        .collect();
                     // High and low of a day are in one column.
                     columns.dedup();
                     assert_eq!(columns.len(), page.len(), "{page:?}");
@@ -1371,7 +1410,10 @@ mod tests {
 
     #[test]
     fn odd_settings_are_ignored() {
-        let i = instance("Keypad", json!({"lat": 60.16952, "lon": 24.93545, "refresh": "NaN", "rainFrom": "inf", "tempUnit": "x&y", "windUnit": "kn"}));
+        let i = instance(
+            "Keypad",
+            json!({"lat": 60.16952, "lon": 24.93545, "refresh": "NaN", "rainFrom": "inf", "tempUnit": "x&y", "windUnit": "kn"}),
+        );
         assert_eq!((i.refresh_every(), i.rain_from()), (Duration::from_secs(600), api::WET_RATE));
         let q = i.query().unwrap();
         assert_eq!([q.lat, q.lon, q.temp_unit, q.wind_unit], ["60.17", "24.935", "celsius", "kn"]);
@@ -1440,10 +1482,14 @@ mod tests {
     #[test]
     fn a_risk_and_a_warning_of_the_same() {
         let now = api::now_secs();
-        let data = Weather { current: Current { temp: 5.0, gusts: 25.0, code: 3, is_day: true, ..Default::default() }, ..Default::default() };
+        let data =
+            Weather { current: Current { temp: 5.0, gusts: 25.0, code: 3, is_day: true, ..Default::default() }, ..Default::default() };
         let entry = Entry { data: Some(data), ..Default::default() };
         let warned = |events: &[&str]| {
-            let alerts: Vec<_> = events.iter().map(|e| Alert { event: e.to_string(), start: now - 60, end: now + 7200, level: 2, ..Default::default() }).collect();
+            let alerts: Vec<_> = events
+                .iter()
+                .map(|e| Alert { event: e.to_string(), start: now - 60, end: now + 7200, level: 2, ..Default::default() })
+                .collect();
             Official { top: alerts.first().map(|a| (a.level, a.event.clone(), "To 18:00".into())), alerts }
         };
         let settings = |view: &str| json!({"lat": 60, "lon": 22, "risk": true, "official": true, "views": [view]});
@@ -1479,8 +1525,19 @@ mod tests {
         api::TEST_NOW.set(Some(now));
         let old = |hours: i64, fails| {
             let hour = |i: i64| Hour { time: api::minute_string(now / 3600 * 3600 + i * 3600), temp: 7.0, code: 3, ..Default::default() };
-            let quarters = (1..=16i64).map(|i| api::Slot { time: api::minute_string((now - hours * 3600) / 900 * 900 + i * 900), minutes: 15, ..Default::default() }).collect();
-            let data = Weather { current: Current { temp: 7.0, code: 3, ..Default::default() }, hourly: (0..12).map(hour).collect(), quarters, ..Default::default() };
+            let quarters = (1..=16i64)
+                .map(|i| api::Slot {
+                    time: api::minute_string((now - hours * 3600) / 900 * 900 + i * 900),
+                    minutes: 15,
+                    ..Default::default()
+                })
+                .collect();
+            let data = Weather {
+                current: Current { temp: 7.0, code: 3, ..Default::default() },
+                hourly: (0..12).map(hour).collect(),
+                quarters,
+                ..Default::default()
+            };
             Entry { data: Some(data), at: Some(now - hours * 3600), error: Some("offline".into()), fails, ..Default::default() }
         };
         let key = |view: &str, e: &Entry| picture(&instance("Keypad", json!({"lat": 60, "lon": 22, "views": [view]})), Some(e), None, None);
@@ -1492,7 +1549,10 @@ mod tests {
             assert!(key(view, &old(3, 0)).contains(">Loading…<"), "{view}");
         }
         // No more than it knows.
-        assert!(key("rainwind", &old(1, 9)).contains(">Dry for 3 h<") && key("rainwind", &Entry { at: None, ..old(2, 9) }).contains(">Dry for 2 h<"));
+        assert!(
+            key("rainwind", &old(1, 9)).contains(">Dry for 3 h<")
+                && key("rainwind", &Entry { at: None, ..old(2, 9) }).contains(">Dry for 2 h<")
+        );
         // The coming hours are still worth something.
         let later = |e: &Entry| {
             let s = json!({"lat": 60, "lon": 22, "views": ["aheadA"], "aheadA1": "3h", "aheadA2": "6h", "aheadA3": "9h"});
@@ -1519,9 +1579,20 @@ mod tests {
     fn the_change_tells_how_long_and_how_much() {
         api::TEST_NOW.set(Some(1797350700)); // 16:05
         let line = |now: u32, codes: &[u32], precip, fi| {
-            let hour = |(i, c): (usize, &u32)| Hour { time: api::minute_string(1797350400 + (i as i64 + 1) * 3600), code: *c, precip, ..Default::default() };
-            let quarters = (1..=16).map(|i| api::Slot { time: api::minute_string(1797350400 + i * 900), minutes: 15, ..Default::default() }).collect();
-            let w = Weather { current: Current { code: now, ..Default::default() }, hourly: codes.iter().enumerate().map(hour).collect(), quarters, ..Default::default() };
+            let hour = |(i, c): (usize, &u32)| Hour {
+                time: api::minute_string(1797350400 + (i as i64 + 1) * 3600),
+                code: *c,
+                precip,
+                ..Default::default()
+            };
+            let quarters =
+                (1..=16).map(|i| api::Slot { time: api::minute_string(1797350400 + i * 900), minutes: 15, ..Default::default() }).collect();
+            let w = Weather {
+                current: Current { code: now, ..Default::default() },
+                hourly: codes.iter().enumerate().map(hour).collect(),
+                quarters,
+                ..Default::default()
+            };
             let s = json!({"lat": 60, "lon": 22, "views": ["aheadA"], "aheadA1": "now", "aheadA2": "change", "aheadA3": "none", "lang": if fi { "fi" } else { "en" }});
             let svg = picture(&instance("Keypad", s), Some(&Entry { data: Some(w), ..Default::default() }), None, None);
             // Without the tags inside it.
@@ -1549,8 +1620,17 @@ mod tests {
     #[test]
     fn drizzle_that_the_radar_does_not_see_ends_no_dry_spell() {
         api::TEST_NOW.set(Some(1797350700)); // 16:05
-        let hour = |(i, c): (usize, &u32)| Hour { time: api::minute_string(1797350400 + i as i64 * 3600), code: *c, pop: Some(100.0), ..Default::default() };
-        let w = Weather { current: Current { code: 61, ..Default::default() }, hourly: [61, 51, 3, 61, 61].iter().enumerate().map(hour).collect(), ..Default::default() };
+        let hour = |(i, c): (usize, &u32)| Hour {
+            time: api::minute_string(1797350400 + i as i64 * 3600),
+            code: *c,
+            pop: Some(100.0),
+            ..Default::default()
+        };
+        let w = Weather {
+            current: Current { code: 61, ..Default::default() },
+            hourly: [61, 51, 3, 61, 61].iter().enumerate().map(hour).collect(),
+            ..Default::default()
+        };
         let mut radar = api::Radar::even(1797350700, 0.0); // until 18:05
         radar.steps[..5].iter_mut().for_each(|s| s.1 = 1.0);
         radar.steps.truncate(20); // until 17:45

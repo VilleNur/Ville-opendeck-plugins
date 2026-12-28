@@ -87,21 +87,11 @@ pub enum PrecipKind {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Nowcast {
     /// Falling now and stops at this local time.
-    Ending {
-        kind: PrecipKind,
-        at: String,
-    },
+    Ending { kind: PrecipKind, at: String },
     /// Falling now and still going after so many hours, as far as is known.
-    Lasting {
-        kind: PrecipKind,
-        hours: i64,
-    },
+    Lasting { kind: PrecipKind, hours: i64 },
     /// Dry now, starts in this many minutes, at this local time.
-    Starting {
-        kind: PrecipKind,
-        minutes: i64,
-        at: String,
-    },
+    Starting { kind: PrecipKind, minutes: i64, at: String },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -134,11 +124,7 @@ impl Weather {
     /// Hourly entries from the current local hour onward.
     pub fn upcoming_hours(&self) -> &[Hour] {
         let now = local_hour_string(self.utc_offset);
-        let start = self
-            .hourly
-            .iter()
-            .position(|h| h.time >= now)
-            .unwrap_or(self.hourly.len());
+        let start = self.hourly.iter().position(|h| h.time >= now).unwrap_or(self.hourly.len());
         &self.hourly[start..]
     }
 
@@ -320,11 +306,7 @@ impl Weather {
     /// Daily entries from today onward.
     pub fn upcoming_days(&self) -> &[Day] {
         let today = &local_hour_string(self.utc_offset)[..10];
-        let start = self
-            .daily
-            .iter()
-            .position(|d| d.date.as_str() >= today)
-            .unwrap_or(self.daily.len());
+        let start = self.daily.iter().position(|d| d.date.as_str() >= today).unwrap_or(self.daily.len());
         &self.daily[start..]
     }
 }
@@ -459,10 +441,8 @@ fn parse_radar(v: &Value) -> Result<Option<Radar>, String> {
         Some("no coverage") => return Ok(None),
         _ => return Err("MET radar: not available now".into()),
     }
-    let steps: Vec<_> = series
-        .iter()
-        .map_while(|s| Some((time(&s["time"])?, s["data"]["instant"]["details"]["precipitation_rate"].as_f64()?)))
-        .collect();
+    let steps: Vec<_> =
+        series.iter().map_while(|s| Some((time(&s["time"])?, s["data"]["instant"]["details"]["precipitation_rate"].as_f64()?))).collect();
     if steps.is_empty() {
         return Err("MET radar: no data".into());
     }
@@ -605,10 +585,7 @@ fn f(v: &Value) -> f64 {
 
 fn parse(v: &Value) -> Result<Weather, String> {
     if v["error"].as_bool() == Some(true) {
-        return Err(v["reason"]
-            .as_str()
-            .unwrap_or("Open-Meteo error")
-            .to_string());
+        return Err(v["reason"].as_str().unwrap_or("Open-Meteo error").to_string());
     }
     let c = &v["current"];
     // Missing numbers count as 0 below, but a made-up 0° looks real.
@@ -675,13 +652,7 @@ fn parse(v: &Value) -> Result<Weather, String> {
                 .collect()
         })
         .unwrap_or_default();
-    Ok(Weather {
-        utc_offset: v["utc_offset_seconds"].as_i64().unwrap_or(0),
-        current,
-        hourly,
-        daily,
-        quarters,
-    })
+    Ok(Weather { utc_offset: v["utc_offset_seconds"].as_i64().unwrap_or(0), current, hourly, daily, quarters })
 }
 
 #[derive(Debug, Clone)]
@@ -698,8 +669,8 @@ pub struct Place {
 
 /// GeoNames' numbers for FI-01 to FI-19.
 const FINNISH_REGIONS: [u64; 19] = [
-    9611689, 830699, 830682, 830695, 830664, 830705, 830675, 830685, 830703, 830603, 830704, 830676, 830686, 830667, 830690,
-    831040, 831041, 830709, 830708,
+    9611689, 830699, 830682, 830695, 830664, 830705, 830675, 830685, 830703, 830603, 830704, 830676, 830686, 830667, 830690, 831040,
+    831041, 830709, 830708,
 ];
 
 /// Search for the text a settings page sent, and send the places back. Runs on
@@ -739,13 +710,13 @@ pub fn geocode(name: &str, lang: &str) -> Result<Vec<Place>, String> {
 }
 
 fn places(v: &Value) -> Vec<Place> {
-    v["results"].as_array().map(Vec::as_slice).unwrap_or_default()
+    v["results"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
         .iter()
         .map(|r| {
-            let parts: Vec<&str> = ["admin1", "country"]
-                .iter()
-                .filter_map(|k| r[*k].as_str())
-                .collect();
+            let parts: Vec<&str> = ["admin1", "country"].iter().filter_map(|k| r[*k].as_str()).collect();
             Place {
                 name: r["name"].as_str().unwrap_or("?").to_string(),
                 detail: parts.join(", "),
@@ -788,16 +759,10 @@ pub fn now_secs() -> i64 {
     if let Some(t) = TEST_NOW.get() {
         return t;
     }
-    if let Some(t) = std::env::var("WEATHER_NOW")
-        .ok()
-        .and_then(|s| s.parse().ok())
-    {
+    if let Some(t) = std::env::var("WEATHER_NOW").ok().and_then(|s| s.parse().ok()) {
         return t;
     }
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
 /// Minutes since midnight.
@@ -864,7 +829,10 @@ mod tests {
             {"name": "Munich", "latitude": 48.13743, "longitude": 11.57549, "country_code": "DE", "admin1_id": 2951839, "admin1": "Bavaria", "country": "Germany"},
         ]});
         let found: Vec<_> = places(&v).iter().map(place_json).collect();
-        assert_eq!(found[0], serde_json::json!({"name": "Espoo", "detail": "Uusimaa, Finland", "lat": 60.2052, "lon": 24.6522, "country": "FI", "region": "FI-18"}));
+        assert_eq!(
+            found[0],
+            serde_json::json!({"name": "Espoo", "detail": "Uusimaa, Finland", "lat": 60.2052, "lon": 24.6522, "country": "FI", "region": "FI-18"})
+        );
         assert_eq!((&found[1]["country"], &found[1]["region"]), (&"DE".into(), &Value::Null));
         assert!(places(&serde_json::json!({})).is_empty());
     }
@@ -877,7 +845,9 @@ mod tests {
     #[test]
     fn the_cache_does_not_tell_the_place() {
         use std::os::unix::fs::PermissionsExt;
-        let name = |lon: &str| cache_path(&Query { lat: "60.17".into(), lon: lon.into(), temp_unit: "celsius".into(), wind_unit: "ms".into() }).unwrap();
+        let name = |lon: &str| {
+            cache_path(&Query { lat: "60.17".into(), lon: lon.into(), temp_unit: "celsius".into(), wind_unit: "ms".into() }).unwrap()
+        };
         assert!(name("24.94") == name("24.94") && name("24.94") != name("24.95"));
         assert!(!name("24.94").to_string_lossy().contains("24.94"));
 
@@ -905,13 +875,7 @@ mod tests {
         Weather {
             quarters: slots
                 .iter()
-                .map(|(t, p, r, s)| Slot {
-                    time: t.to_string(),
-                    minutes: 15,
-                    precip: *p,
-                    rain: *r,
-                    snow_cm: *s,
-                })
+                .map(|(t, p, r, s)| Slot { time: t.to_string(), minutes: 15, precip: *p, rain: *r, snow_cm: *s })
                 .collect(),
             ..Default::default()
         }
@@ -924,49 +888,21 @@ mod tests {
     fn nowcast_start_and_end() {
         TEST_NOW.set(NOW.parse().ok());
         assert_eq!(local_minute_string(0), "2026-12-15T16:05");
-        let starting = w(&[
-            ("2026-12-15T16:15", 0.0, 0.0, 0.0),
-            ("2026-12-15T16:30", 0.0, 0.0, 0.0),
-            ("2026-12-15T16:45", 0.3, 0.0, 0.2),
-        ]);
-        assert_eq!(
-            starting.nowcast(None, WET_RATE),
-            Some(Nowcast::Starting {
-                kind: PrecipKind::Snow,
-                minutes: 25,
-                at: "16:30".into()
-            })
-        );
-        let ending = w(&[
-            ("2026-12-15T16:15", 0.4, 0.4, 0.0),
-            ("2026-12-15T16:30", 0.2, 0.2, 0.0),
-            ("2026-12-15T16:45", 0.0, 0.0, 0.0),
-        ]);
-        assert_eq!(
-            ending.nowcast(None, WET_RATE),
-            Some(Nowcast::Ending {
-                kind: PrecipKind::Rain,
-                at: "16:30".into()
-            })
-        );
-        let dry = w(&[
-            ("2026-12-15T16:15", 0.0, 0.0, 0.0),
-            ("2026-12-15T16:30", 0.05, 0.05, 0.0),
-        ]);
+        let starting = w(&[("2026-12-15T16:15", 0.0, 0.0, 0.0), ("2026-12-15T16:30", 0.0, 0.0, 0.0), ("2026-12-15T16:45", 0.3, 0.0, 0.2)]);
+        assert_eq!(starting.nowcast(None, WET_RATE), Some(Nowcast::Starting { kind: PrecipKind::Snow, minutes: 25, at: "16:30".into() }));
+        let ending = w(&[("2026-12-15T16:15", 0.4, 0.4, 0.0), ("2026-12-15T16:30", 0.2, 0.2, 0.0), ("2026-12-15T16:45", 0.0, 0.0, 0.0)]);
+        assert_eq!(ending.nowcast(None, WET_RATE), Some(Nowcast::Ending { kind: PrecipKind::Rain, at: "16:30".into() }));
+        let dry = w(&[("2026-12-15T16:15", 0.0, 0.0, 0.0), ("2026-12-15T16:30", 0.05, 0.05, 0.0)]);
         assert_eq!(dry.nowcast(None, WET_RATE), None);
-        let all_wet = w(&[
-            ("2026-12-15T16:15", 0.4, 0.2, 0.1),
-            ("2026-12-15T16:30", 0.4, 0.2, 0.1),
-        ]);
-        assert_eq!(
-            all_wet.nowcast(None, WET_RATE),
-            Some(Nowcast::Lasting {
-                kind: PrecipKind::Sleet,
-                hours: 1
-            })
-        );
+        let all_wet = w(&[("2026-12-15T16:15", 0.4, 0.2, 0.1), ("2026-12-15T16:30", 0.4, 0.2, 0.1)]);
+        assert_eq!(all_wet.nowcast(None, WET_RATE), Some(Nowcast::Lasting { kind: PrecipKind::Sleet, hours: 1 }));
         // An old forecast doesn't reach 3 hours ahead any more.
-        let reach = |quarters: i64| Weather { quarters: (1..=quarters).map(|i| Slot { time: minute_string(1797350400 + i * 900), minutes: 15, ..Default::default() }).collect(), ..Default::default() };
+        let reach = |quarters: i64| Weather {
+            quarters: (1..=quarters)
+                .map(|i| Slot { time: minute_string(1797350400 + i * 900), minutes: 15, ..Default::default() })
+                .collect(),
+            ..Default::default()
+        };
         assert_eq!([16, 13, 9, 5, 2, 0].map(|n| reach(n).known_hours(None)), [3, 3, 2, 1, 0, 0]);
         assert_eq!(reach(0).known_hours(Some(&radar_of(&[0.0; 24]))), 2);
     }
@@ -974,20 +910,34 @@ mod tests {
     /// Radar steps from 16:05 on, for a computer in UTC.
     fn radar_of(rates: &[f64]) -> Radar {
         let start = NOW.parse::<i64>().unwrap() / 300 * 300;
-        Radar { updated: start, steps: rates.iter().enumerate().map(|(i, r)| (start + i as i64 * 300, *r)).collect(), kind: PrecipKind::Rain }
+        Radar {
+            updated: start,
+            steps: rates.iter().enumerate().map(|(i, r)| (start + i as i64 * 300, *r)).collect(),
+            kind: PrecipKind::Rain,
+        }
     }
 
     #[test]
     fn radar_goes_before_the_forecast() {
         TEST_NOW.set(NOW.parse().ok());
         let quarter = |t: &str, p: f64| (format!("2026-12-15T{t}"), p);
-        let q = [quarter("16:15", 0.0), quarter("16:30", 0.0), quarter("16:45", 0.3), quarter("17:00", 0.3), quarter("17:15", 0.0), quarter("17:30", 0.0)];
+        let q = [
+            quarter("16:15", 0.0),
+            quarter("16:30", 0.0),
+            quarter("16:45", 0.3),
+            quarter("17:00", 0.3),
+            quarter("17:15", 0.0),
+            quarter("17:30", 0.0),
+        ];
         let q: Vec<_> = q.iter().map(|(t, p)| (t.as_str(), *p, 0.0, *p)).collect();
         let w = w(&q);
         let say = |rates: &[f64]| w.nowcast(Some(&radar_of(rates)), WET_RATE);
         // The forecast alone says 25 minutes; the radar sees it in 10. It is snow,
         // as the forecast has it.
-        assert_eq!(say(&[0.0, 0.0, 0.6, 0.8, 1.0, 1.0, 1.0]), Some(Nowcast::Starting { kind: PrecipKind::Rain, minutes: 10, at: "16:15".into() }));
+        assert_eq!(
+            say(&[0.0, 0.0, 0.6, 0.8, 1.0, 1.0, 1.0]),
+            Some(Nowcast::Starting { kind: PrecipKind::Rain, minutes: 10, at: "16:15".into() })
+        );
         let slots = w.upcoming_slots(Some(&radar_of(&[0.0; 7])));
         // 7 radar steps to 16:40, the last 5 minutes of a quarter, then whole ones.
         assert_eq!(slots.iter().map(|s| s.minutes).collect::<Vec<_>>(), [5, 5, 5, 5, 5, 5, 5, 5, 15, 15, 15]);
@@ -1067,7 +1017,9 @@ mod tests {
             quarters: (1..=16).map(|i| Slot { time: minute_string(1797350400 + i * 900), minutes: 15, ..Default::default() }).collect(),
             ..Default::default()
         };
-        let next = |w: &Weather, radar: Option<&Radar>| w.next_change(radar, WET_RATE, 12).map(|c| (c.time[11..].to_string(), c.code, c.nowcast.is_some()));
+        let next = |w: &Weather, radar: Option<&Radar>| {
+            w.next_change(radar, WET_RATE, 12).map(|c| (c.time[11..].to_string(), c.code, c.nowcast.is_some()))
+        };
         // Partly cloudy is no real change, a clear sky is.
         assert_eq!(next(&weather(3, &[3, 3, 2, 2, 1, 0]), None), Some(("20:00".into(), 1, false)));
         assert_eq!(next(&weather(3, &[3; 12]), None), None);

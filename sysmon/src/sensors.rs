@@ -218,7 +218,8 @@ fn top_apps(before: &HashMap<Proc, (String, u64)>, now: &HashMap<Proc, (String, 
     for (id, (name, t)) in now {
         *apps.entry(name).or_default() += t.saturating_sub(before.get(id).map_or(0, |b| b.1));
     }
-    let mut v: Vec<(String, f64)> = apps.into_iter().filter(|(_, d)| *d > 0).map(|(k, d)| (k.to_string(), d as f64 * 100.0 / total as f64)).collect();
+    let mut v: Vec<(String, f64)> =
+        apps.into_iter().filter(|(_, d)| *d > 0).map(|(k, d)| (k.to_string(), d as f64 * 100.0 / total as f64)).collect();
     v.sort_by(|a, b| b.1.total_cmp(&a.1));
     v.truncate(4);
     v
@@ -249,7 +250,9 @@ fn cpu_ghz() -> Option<f64> {
     let mut n = 0.0;
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
-        if name.starts_with("cpu") && name[3..].bytes().all(|b| b.is_ascii_digit()) && name.len() > 3
+        if name.starts_with("cpu")
+            && name[3..].bytes().all(|b| b.is_ascii_digit())
+            && name.len() > 3
             && let Some(khz) = read_f64(e.path().join("cpufreq/scaling_cur_freq"))
         {
             sum += khz;
@@ -482,7 +485,9 @@ mod tests {
 
     #[test]
     fn top_apps_survive_ending_processes() {
-        let scan = |p: &[(u32, u64, &str, u64)]| p.iter().map(|&(pid, start, name, t)| ((pid, start), (name.to_string(), t))).collect::<HashMap<_, _>>();
+        let scan = |p: &[(u32, u64, &str, u64)]| {
+            p.iter().map(|&(pid, start, name, t)| ((pid, start), (name.to_string(), t))).collect::<HashMap<_, _>>()
+        };
         let before = scan(&[(1, 1, "brave", 100), (2, 1, "brave", 900), (3, 1, "idle", 50)]);
         // Brave's busy process ended, one went on, and PID 2 is now a new compiler.
         let now = scan(&[(1, 1, "brave", 130), (2, 9, "rustc", 20), (3, 1, "idle", 50)]);

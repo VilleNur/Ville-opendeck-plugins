@@ -28,10 +28,20 @@ const LATE_MS: i64 = 3600 * 1000;
 enum State {
     #[default]
     Idle,
-    Running { end: i64, total: i64 },
-    Paused { left: i64, total: i64 },
+    Running {
+        end: i64,
+        total: i64,
+    },
+    Paused {
+        left: i64,
+        total: i64,
+    },
     /// Ended at `at`; the alert began at `alert` (later if the plugin wasn't running).
-    Done { at: i64, alert: i64, total: i64 },
+    Done {
+        at: i64,
+        alert: i64,
+        total: i64,
+    },
 }
 
 impl State {
@@ -150,7 +160,8 @@ fn clock(left_ms: i64) -> String {
 /// A length in words: "5 min", "30 s", "1 h 30 min".
 fn words(ms: i64) -> String {
     let s = ms / 1000;
-    let parts: Vec<String> = [(s / 3600, "h"), (s / 60 % 60, "min"), (s % 60, "s")].iter().filter(|p| p.0 > 0).map(|(n, u)| format!("{n} {u}")).collect();
+    let parts: Vec<String> =
+        [(s / 3600, "h"), (s / 60 % 60, "min"), (s % 60, "s")].iter().filter(|p| p.0 > 0).map(|(n, u)| format!("{n} {u}")).collect();
     parts.join(" ")
 }
 
@@ -177,7 +188,10 @@ const IDLE_SYMBOL: &str = r##"<g fill="none" stroke="#e6edf3" stroke-width="5" s
 
 fn draw(st: State, s: &Value, now: i64) -> String {
     let t = |y: f64, size: f64, weight: u32, color: &str, text: &str| {
-        format!(r#"<text x="72" y="{y}" font-size="{size}" font-weight="{weight}" text-anchor="middle" fill="{color}">{}</text>"#, xml_escape(text))
+        format!(
+            r#"<text x="72" y="{y}" font-size="{size}" font-weight="{weight}" text-anchor="middle" fill="{color}">{}</text>"#,
+            xml_escape(text)
+        )
     };
     let name: String = opt(s, "label", "Timer").chars().take(12).collect();
     let name_size = if name.chars().count() > 9 { 13.0 } else { 16.0 };
@@ -217,7 +231,9 @@ fn draw(st: State, s: &Value, now: i64) -> String {
         State::Idle => {
             gauge(0.0, accent);
             let w = words(first(s));
-            t(48.0, name_size, 700, accent, &name) + &t(84.0, if w.len() > 7 { 20.0 } else { 27.0 }, 800, "#e6edf3", &w) + &t(107.0, 14.0, 600, "#8b949e", "tap")
+            t(48.0, name_size, 700, accent, &name)
+                + &t(84.0, if w.len() > 7 { 20.0 } else { 27.0 }, 800, "#e6edf3", &w)
+                + &t(107.0, 14.0, 600, "#8b949e", "tap")
         }
         State::Running { end, total } => {
             let left = end - now;
@@ -230,7 +246,9 @@ fn draw(st: State, s: &Value, now: i64) -> String {
         State::Paused { left, total } => {
             gauge(left as f64 / total as f64, "#6b7686");
             let text = clock(left);
-            t(48.0, name_size, 700, "#a3adb8", &name) + &t(87.0, big(&text), 800, "#a3adb8", &text) + &t(109.0, 15.0, 700, "#ffb35c", "paused")
+            t(48.0, name_size, 700, "#a3adb8", &name)
+                + &t(87.0, big(&text), 800, "#a3adb8", &text)
+                + &t(109.0, 15.0, 700, "#ffb35c", "paused")
         }
         State::Done { at, alert, .. } => {
             let lit = flashing(st, s, now) && (now - alert) / 500 % 2 == 0;
@@ -245,7 +263,9 @@ fn draw(st: State, s: &Value, now: i64) -> String {
                 1..60 => format!("{ago} min ago"),
                 _ => hhmm(at),
             };
-            t(48.0, name_size, 700, if lit { "#ffffff" } else { "#ff7b7b" }, &name) + &t(84.0, 32.0, 800, "#ffffff", "DONE") + &t(107.0, 14.0, 600, "#e6edf3", &foot)
+            t(48.0, name_size, 700, if lit { "#ffffff" } else { "#ff7b7b" }, &name)
+                + &t(84.0, 32.0, 800, "#ffffff", "DONE")
+                + &t(107.0, 14.0, 600, "#e6edf3", &foot)
         }
     };
     format!(
@@ -361,18 +381,32 @@ impl Timer {
 
 /// `TIMER_STATE` replaces the path in tests.
 fn state_file() -> PathBuf {
-    std::env::var_os("TIMER_STATE").map(PathBuf::from).unwrap_or_else(|| {
-        deck_sdk::state_home().join("deckplugins/timer.json")
-    })
+    std::env::var_os("TIMER_STATE").map(PathBuf::from).unwrap_or_else(|| deck_sdk::state_home().join("deckplugins/timer.json"))
 }
 fn load() -> HashMap<String, Timer> {
     let saved: Value = std::fs::read_to_string(state_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let Value::Object(saved) = saved else { return HashMap::new() };
-    saved.into_iter().map(|(id, v)| (id, Timer { state: State::from_json(&v["state"]), settings: v["settings"].clone(), left: Some(Instant::now()), ..Default::default() })).collect()
+    saved
+        .into_iter()
+        .map(|(id, v)| {
+            (
+                id,
+                Timer {
+                    state: State::from_json(&v["state"]),
+                    settings: v["settings"].clone(),
+                    left: Some(Instant::now()),
+                    ..Default::default()
+                },
+            )
+        })
+        .collect()
 }
 fn save(timers: &HashMap<String, Timer>) -> std::io::Result<()> {
-    let all: serde_json::Map<_, _> =
-        timers.iter().filter(|(_, t)| t.state != State::Idle).map(|(id, t)| (id.clone(), json!({"state": t.state.to_json(), "settings": t.settings}))).collect();
+    let all: serde_json::Map<_, _> = timers
+        .iter()
+        .filter(|(_, t)| t.state != State::Idle)
+        .map(|(id, t)| (id.clone(), json!({"state": t.state.to_json(), "settings": t.settings})))
+        .collect();
     let path = state_file();
     if let Some(dir) = path.parent() {
         // The folder may be shared when TIMER_STATE chose it.
@@ -402,7 +436,9 @@ fn slot(id: &str) -> Option<(PathBuf, usize)> {
     if device.contains('/') || profile.split('/').any(|p| p == "..") {
         return None;
     }
-    let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
     Some((config.join(format!("opendeck/profiles/{device}/{profile}.json")), place.parse().ok()?))
 }
 /// Whether the saved profile no longer has a timer in this place. If that isn't
@@ -425,7 +461,8 @@ fn moved_from(timers: &HashMap<String, Timer>, id: &str, settings: &Value) -> Op
     let (old, t) = left.next().filter(|_| left.next().is_none())?;
     let profile = |id: &str| id.rsplit_once(".Keypad.").map(|(on, _)| on.to_string());
     let free = timers.get(id).is_none_or(|t| t.state == State::Idle);
-    (old != id && free && t.state != State::Idle && t.settings == *settings && profile(old).is_some() && profile(old) == profile(id)).then(|| old.clone())
+    (old != id && free && t.state != State::Idle && t.settings == *settings && profile(old).is_some() && profile(old) == profile(id))
+        .then(|| old.clone())
 }
 
 /// Sleep until a face can change, a timer ends or a held key becomes a hold.
@@ -639,7 +676,10 @@ mod tests {
         let run = State::Running { end: 9, total: 5 };
         let key = |id: &str, state, left: Option<u64>| {
             let left = left.map(|ms| Instant::now() - Duration::from_millis(ms));
-            (id.to_string(), Timer { ctx: json!(id), settings: json!({"step": "5"}), state, shown: left.is_none(), left, ..Default::default() })
+            (
+                id.to_string(),
+                Timer { ctx: json!(id), settings: json!({"step": "5"}), state, shown: left.is_none(), left, ..Default::default() },
+            )
         };
         let from = |keys: Vec<(String, Timer)>, id: &str, s: &Value| moved_from(&HashMap::from_iter(keys), id, s);
         let (old, new) = ("d.Default.Keypad.2.0", "d.Default.Keypad.5.0");
@@ -673,7 +713,12 @@ mod tests {
 
     #[test]
     fn state_survives_saving() {
-        for st in [State::Idle, State::Running { end: 9, total: 5 }, State::Paused { left: 3, total: 5 }, State::Done { at: 1, alert: 2, total: 5 }] {
+        for st in [
+            State::Idle,
+            State::Running { end: 9, total: 5 },
+            State::Paused { left: 3, total: 5 },
+            State::Done { at: 1, alert: 2, total: 5 },
+        ] {
             assert_eq!(State::from_json(&st.to_json()), st);
         }
     }

@@ -89,9 +89,12 @@ fn run(plugin_dir: &Path, script: &Path, out_dir: &Path, allow_shell: bool) -> R
 /// The script's commands with their line numbers. Shell commands are refused
 /// here, before anything runs.
 fn commands(script: &str, allow_shell: bool) -> Result<Vec<(usize, &str)>, String> {
-    let lines: Vec<_> = script.lines().map(str::trim).enumerate().map(|(i, l)| (i + 1, l)).filter(|(_, l)| !l.is_empty() && !l.starts_with('#')).collect();
+    let lines: Vec<_> =
+        script.lines().map(str::trim).enumerate().map(|(i, l)| (i + 1, l)).filter(|(_, l)| !l.is_empty() && !l.starts_with('#')).collect();
     match lines.iter().find(|(_, l)| l.split(' ').next() == Some("run")) {
-        Some((i, l)) if !allow_shell => Err(format!("line {i}, \"{l}\": this runs a shell command. Add --allow-shell if you trust the script.")),
+        Some((i, l)) if !allow_shell => {
+            Err(format!("line {i}, \"{l}\": this runs a shell command. Add --allow-shell if you trust the script."))
+        }
         _ => Ok(lines),
     }
 }

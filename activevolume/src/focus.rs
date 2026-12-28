@@ -70,7 +70,14 @@ pub fn start<T: Send + Sync + 'static>(tx: Sender<T>, make: fn(WindowInfo) -> T)
         .map_err(|e| e.to_string())?
         .name(names().0)
         .map_err(|e| e.to_string())?
-        .serve_at(OBJECT_PATH, FocusService { on_focus: Box::new(move |w| { let _ = tx.send(make(w)); }) })
+        .serve_at(
+            OBJECT_PATH,
+            FocusService {
+                on_focus: Box::new(move |w| {
+                    let _ = tx.send(make(w));
+                }),
+            },
+        )
         .map_err(|e| e.to_string())?
         .build()
         .map_err(|e| format!("D-Bus session connection failed: {e}"))?;

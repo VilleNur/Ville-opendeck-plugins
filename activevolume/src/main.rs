@@ -79,9 +79,16 @@ enum Choice {
 enum Mode {
     Normal,
     /// Turning scrolls `list`; press picks for a while, hold locks.
-    Picking { list: Vec<Choice>, pos: usize, since: Instant },
+    Picking {
+        list: Vec<Choice>,
+        pos: usize,
+        since: Instant,
+    },
     /// Controls `choice` until the dial has been idle for `IDLE`.
-    Brief { choice: Choice, since: Instant },
+    Brief {
+        choice: Choice,
+        since: Instant,
+    },
 }
 
 /// Same application: same process when known, else same window class.
@@ -194,35 +201,26 @@ fn streams_for<'a>(w: &WindowInfo, streams: &'a [Stream]) -> Vec<&'a Stream> {
     if w.pid > 1 {
         // The window's process or any of its children (Chromium, Electron and
         // Firefox often play audio from a helper process).
-        let by_pid: Vec<&Stream> =
-            streams.iter().filter(|s| s.pids.iter().any(|&p| audio::is_descendant(p, w.pid))).collect();
+        let by_pid: Vec<&Stream> = streams.iter().filter(|s| s.pids.iter().any(|&p| audio::is_descendant(p, w.pid))).collect();
         if !by_pid.is_empty() {
             return by_pid;
         }
     }
-    let names: Vec<String> = [&w.desktop_file, &w.resource_class, &w.resource_name]
-        .iter()
-        .map(|s| norm(s))
-        .filter(|s| s.len() >= 3)
-        .collect();
+    let names: Vec<String> =
+        [&w.desktop_file, &w.resource_class, &w.resource_name].iter().map(|s| norm(s)).filter(|s| s.len() >= 3).collect();
     if names.is_empty() {
         return Vec::new();
     }
     streams
         .iter()
-        .filter(|s| {
-            [&s.binary, &s.app_name, &s.app_id, &s.icon_name]
-                .iter()
-                .map(|x| norm(x))
-                .any(|x| x.len() >= 3 && names.contains(&x))
-        })
+        .filter(|s| [&s.binary, &s.app_name, &s.app_id, &s.icon_name].iter().map(|x| norm(x)).any(|x| x.len() >= 3 && names.contains(&x)))
         .collect()
 }
 
-fn steam_window_id(w:&WindowInfo)->Option<u32>{
-    [&w.resource_class,&w.desktop_file,&w.resource_name].iter().find_map(|s|{
-        let lower=s.to_ascii_lowercase();
-        let n=lower.strip_prefix("steam_app_").or_else(||lower.strip_prefix("steam-"))?;
+fn steam_window_id(w: &WindowInfo) -> Option<u32> {
+    [&w.resource_class, &w.desktop_file, &w.resource_name].iter().find_map(|s| {
+        let lower = s.to_ascii_lowercase();
+        let n = lower.strip_prefix("steam_app_").or_else(|| lower.strip_prefix("steam-"))?;
         n.trim_end_matches(".desktop").parse::<u32>().ok()
     })
 }
@@ -234,34 +232,42 @@ fn steam_scope_id(scope: &str) -> Option<u32> {
 
 fn steam_icon(w: &WindowInfo, streams: &[&Stream]) -> Option<String> {
     let id = steam_window_id(w).or_else(|| {
-        std::iter::once(w.pid).chain(streams.iter().flat_map(|s|s.pids.iter().copied()))
-            .filter(|&p|p>1).find_map(|p| {
-                let scope = std::fs::read_to_string(format!("/proc/{p}/cgroup")).ok()?;
-                steam_scope_id(&scope)
-            })
+        std::iter::once(w.pid).chain(streams.iter().flat_map(|s| s.pids.iter().copied())).filter(|&p| p > 1).find_map(|p| {
+            let scope = std::fs::read_to_string(format!("/proc/{p}/cgroup")).ok()?;
+            steam_scope_id(&scope)
+        })
     })?;
     Some(format!("steam_icon_{id}"))
 }
 
-fn steam_title(w:&WindowInfo)->Option<String>{
-    let id=steam_window_id(w)?;
-    static TITLES:std::sync::LazyLock<std::sync::Mutex<HashMap<u32,String>>>=std::sync::LazyLock::new(Default::default);
-    let mut titles=TITLES.lock().ok()?;
-    if let Some(t)=titles.get(&id){return Some(t.clone())}
-    let root=std::path::PathBuf::from(std::env::var_os("HOME")?).join(".local/share/Steam");
-    let libs=std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).unwrap_or_default();
-    for lib in std::iter::once(root).chain(libs.lines().filter(|l|l.trim_start().starts_with("\"path\"")).filter_map(|l|l.split('"').nth(3)).map(std::path::PathBuf::from)){
-        if !lib.is_absolute(){continue}
-        if let Ok(acf)=std::fs::read_to_string(lib.join(format!("steamapps/appmanifest_{id}.acf"))) &&
-        let Some(t)=acf.lines().find(|l|l.trim_start().starts_with("\"name\"")).and_then(|l|l.split('"').nth(3)).filter(|n|!n.is_empty()){
-            titles.insert(id,t.into());return Some(t.into())
+fn steam_title(w: &WindowInfo) -> Option<String> {
+    let id = steam_window_id(w)?;
+    static TITLES: std::sync::LazyLock<std::sync::Mutex<HashMap<u32, String>>> = std::sync::LazyLock::new(Default::default);
+    let mut titles = TITLES.lock().ok()?;
+    if let Some(t) = titles.get(&id) {
+        return Some(t.clone());
+    }
+    let root = std::path::PathBuf::from(std::env::var_os("HOME")?).join(".local/share/Steam");
+    let libs = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).unwrap_or_default();
+    for lib in std::iter::once(root).chain(
+        libs.lines().filter(|l| l.trim_start().starts_with("\"path\"")).filter_map(|l| l.split('"').nth(3)).map(std::path::PathBuf::from),
+    ) {
+        if !lib.is_absolute() {
+            continue;
+        }
+        if let Ok(acf) = std::fs::read_to_string(lib.join(format!("steamapps/appmanifest_{id}.acf")))
+            && let Some(t) =
+                acf.lines().find(|l| l.trim_start().starts_with("\"name\"")).and_then(|l| l.split('"').nth(3)).filter(|n| !n.is_empty())
+        {
+            titles.insert(id, t.into());
+            return Some(t.into());
         }
     }
-    (!w.caption.is_empty()).then(||w.caption.clone())
+    (!w.caption.is_empty()).then(|| w.caption.clone())
 }
-fn favorite_matches(s:&Stream,label:&str)->bool{
- let key=label.trim().to_lowercase();
- !key.is_empty() && [&s.binary,&s.app_name,&s.app_id].iter().any(|a|a.to_lowercase()==key)
+fn favorite_matches(s: &Stream, label: &str) -> bool {
+    let key = label.trim().to_lowercase();
+    !key.is_empty() && [&s.binary, &s.app_name, &s.app_id].iter().any(|a| a.to_lowercase() == key)
 }
 fn process_alive(pid: u32) -> bool {
     pid <= 1 || std::path::Path::new(&format!("/proc/{pid}")).exists()
@@ -283,7 +289,9 @@ impl App {
     }
 
     fn window_name(&mut self, w: &WindowInfo) -> String {
-        if let Some(title)=steam_title(w){return title}
+        if let Some(title) = steam_title(w) {
+            return title;
+        }
         let meta = self.icons.app_meta(&w.desktop_file, &w.resource_class, &w.resource_name);
         if let Some(n) = meta.name.filter(|n| !n.is_empty()) {
             return n;
@@ -455,10 +463,26 @@ impl App {
         };
         let follow_entry = status == Status::Picking && matches!(Self::shown_choice(inst), Some(Choice::Follow));
         if follow_entry {
-            return View { name: "Follow focus".into(), icon: self.speaker_icon.clone(), volume: None, muted: false, status, hint, value: Some("Focus".into()) };
+            return View {
+                name: "Follow focus".into(),
+                icon: self.speaker_icon.clone(),
+                volume: None,
+                muted: false,
+                status,
+                hint,
+                value: Some("Focus".into()),
+            };
         }
         let Some(win) = win else {
-            return View { name: "Active app".into(), icon: self.speaker_icon.clone(), volume: None, muted: false, status, hint, value: None };
+            return View {
+                name: "Active app".into(),
+                icon: self.speaker_icon.clone(),
+                volume: None,
+                muted: false,
+                status,
+                hint,
+                value: None,
+            };
         };
         let streams: Vec<Stream> = self.streams.iter().filter(|s| idx.contains(&s.index)).cloned().collect();
         let refs: Vec<&Stream> = streams.iter().collect();
@@ -515,7 +539,8 @@ impl App {
                 "hint": {"value": v.hint, "color": hint_color},
                 "lock": {"value": deck_sdk::svg_data_uri(LOCK_SVG), "enabled": v.status == Status::Locked},
             });
-            let fb=deck_sdk::strip(fb,&inst.settings); let sig = fb.to_string();
+            let fb = deck_sdk::strip(fb, &inst.settings);
+            let sig = fb.to_string();
             if sig != inst.last_render {
                 inst.last_render = sig;
                 self.deck.set_feedback(&inst.context, fb);
@@ -798,12 +823,15 @@ impl App {
                 "devices": self.devices(k).iter().map(|d| format!("{}{} — {}%{}", if d.is_default {"● "} else {""}, d.description, d.volume, if d.muted {" (muted)"} else {""})).collect::<Vec<_>>(),
             }),
             Kind::App => {
-                let focused = self
-                    .focused
-                    .as_ref()
-                    .map(|f| format!("{} — pid {}, class \"{}\"", f.caption, f.pid, f.resource_class));
+                let focused = self.focused.as_ref().map(|f| format!("{} — pid {}, class \"{}\"", f.caption, f.pid, f.resource_class));
                 let controlling = match v.volume {
-                    Some(vol) => format!("{} — {}%{}{}", v.name, vol, if v.muted { " (muted)" } else { "" }, if v.status == Status::Locked { " [locked]" } else { "" }),
+                    Some(vol) => format!(
+                        "{} — {}%{}{}",
+                        v.name,
+                        vol,
+                        if v.muted { " (muted)" } else { "" },
+                        if v.status == Status::Locked { " [locked]" } else { "" }
+                    ),
                     None => format!("{} (no audio stream){}", v.name, if v.status == Status::Locked { " [locked]" } else { "" }),
                 };
                 json!({
@@ -870,11 +898,7 @@ impl App {
                 }
             }
             "dialUp" | "keyUp" => {
-                let held = self
-                    .instances
-                    .get_mut(&ctx)
-                    .and_then(|i| i.press_at.take())
-                    .map(|t| t.elapsed() >= LONG_PRESS);
+                let held = self.instances.get_mut(&ctx).and_then(|i| i.press_at.take()).map(|t| t.elapsed() >= LONG_PRESS);
                 match held {
                     Some(true) => self.press(&ctx, Gesture::Long),
                     Some(false) => self.press(&ctx, Gesture::Short),
@@ -940,11 +964,8 @@ fn key_svg(v: &View, max: u32, mic: bool) -> String {
     } else {
         "#4fc3f7"
     };
-    let slash = if v.muted {
-        r##"<line x1="50" y1="14" x2="94" y2="58" stroke="#ff6b5e" stroke-width="6" stroke-linecap="round"/>"##
-    } else {
-        ""
-    };
+    let slash =
+        if v.muted { r##"<line x1="50" y1="14" x2="94" y2="58" stroke="#ff6b5e" stroke-width="6" stroke-linecap="round"/>"## } else { "" };
     let lock = if v.status == Status::Locked {
         r##"<g transform="translate(118 8) scale(1.3)"><path d="M3.5 8V5.5a3.5 3.5 0 0 1 7 0V8" fill="none" stroke="#ffcc80" stroke-width="2"/><rect x="1" y="8" width="12" height="9" rx="2" fill="#ffcc80"/></g>"##
     } else {
@@ -1069,36 +1090,46 @@ mod tests {
     use super::*;
 
     fn stream(index: u32, pids: Vec<u32>, binary: &str, app: &str) -> Stream {
-        Stream { index, pids, app_name: app.into(), binary: binary.into(), app_id: String::new(), icon_name: String::new(), volume: 50, muted: false }
+        Stream {
+            index,
+            pids,
+            app_name: app.into(),
+            binary: binary.into(),
+            app_id: String::new(),
+            icon_name: String::new(),
+            volume: 50,
+            muted: false,
+        }
     }
 
     #[test]
     fn steam_icons() {
-        assert_eq!(steam_scope_id("0::/app.slice/app-steam-app3218350-163994.scope"),Some(3218350));
-        assert_eq!(steam_scope_id("0::/app.slice/app-steam.scope"),None);
-        let w=WindowInfo{resource_class:"steam_app_3218350".into(),..Default::default()};
-        assert_eq!(steam_icon(&w,&[]).as_deref(),Some("steam_icon_3218350"));
-        if let Ok(pid)=std::env::var("TEST_MELVOR_PID"){
-            let audio=stream(1,vec![pid.parse().unwrap()],"MelvorIdle2.x86_64","Melvor2");
-            let name=steam_icon(&WindowInfo::default(),&[&audio]).unwrap();
-            assert_eq!(name,"steam_icon_3218350");
+        assert_eq!(steam_scope_id("0::/app.slice/app-steam-app3218350-163994.scope"), Some(3218350));
+        assert_eq!(steam_scope_id("0::/app.slice/app-steam.scope"), None);
+        let w = WindowInfo { resource_class: "steam_app_3218350".into(), ..Default::default() };
+        assert_eq!(steam_icon(&w, &[]).as_deref(), Some("steam_icon_3218350"));
+        if let Ok(pid) = std::env::var("TEST_MELVOR_PID") {
+            let audio = stream(1, vec![pid.parse().unwrap()], "MelvorIdle2.x86_64", "Melvor2");
+            let name = steam_icon(&WindowInfo::default(), &[&audio]).unwrap();
+            assert_eq!(name, "steam_icon_3218350");
             assert!(icons::Icons::new().icon_uri(&[&name]).unwrap().starts_with("data:image/png;base64,"));
         }
     }
     #[test]
-    fn local_game(){
- if std::env::var_os("DECK_TEST_STEAM").is_some(){
- let w=WindowInfo{resource_class:"steam_app_2074920".into(),..Default::default()};
- assert_eq!(steam_title(&w).as_deref(),Some("The First Descendant"));
- }
- }
- #[test]
- fn favorite_is_exact(){
- let s=stream(1,vec![],"brave","Brave Browser");
- assert!(favorite_matches(&s,"BRAVE"));assert!(!favorite_matches(&s,"brav"));
- }
- #[test]
- fn matches_child_process_audio() {
+    fn local_game() {
+        if std::env::var_os("DECK_TEST_STEAM").is_some() {
+            let w = WindowInfo { resource_class: "steam_app_2074920".into(), ..Default::default() };
+            assert_eq!(steam_title(&w).as_deref(), Some("The First Descendant"));
+        }
+    }
+    #[test]
+    fn favorite_is_exact() {
+        let s = stream(1, vec![], "brave", "Brave Browser");
+        assert!(favorite_matches(&s, "BRAVE"));
+        assert!(!favorite_matches(&s, "brav"));
+    }
+    #[test]
+    fn matches_child_process_audio() {
         // A browser-style setup: the window belongs to us, audio comes from a child process.
         let mut child = std::process::Command::new("sleep").arg("5").spawn().unwrap();
         let w = WindowInfo { pid: std::process::id(), resource_class: "zzz".into(), ..Default::default() };
@@ -1111,7 +1142,12 @@ mod tests {
 
     #[test]
     fn falls_back_to_name_matching() {
-        let w = WindowInfo { pid: 0, resource_class: "org.mozilla.firefox".into(), desktop_file: "org.mozilla.firefox".into(), ..Default::default() };
+        let w = WindowInfo {
+            pid: 0,
+            resource_class: "org.mozilla.firefox".into(),
+            desktop_file: "org.mozilla.firefox".into(),
+            ..Default::default()
+        };
         let streams = vec![stream(7, vec![999_999], "firefox", "Firefox"), stream(8, vec![999_998], "mpv", "mpv")];
         let got: Vec<u32> = streams_for(&w, &streams).iter().map(|s| s.index).collect();
         assert_eq!(got, vec![7]);
@@ -1151,7 +1187,15 @@ mod tests {
 
     #[test]
     fn key_bar_shows_boost_and_microphone() {
-        let v = |volume| View { name: "x".into(), icon: String::new(), volume: Some(volume), muted: false, status: Status::Device, hint: String::new(), value: None };
+        let v = |volume| View {
+            name: "x".into(),
+            icon: String::new(),
+            volume: Some(volume),
+            muted: false,
+            status: Status::Device,
+            hint: String::new(),
+            value: None,
+        };
         assert!(key_svg(&v(75), 150, false).contains(r##"width="56" height="8" rx="4" fill="#4fc3f7""##));
         assert!(key_svg(&v(150), 150, false).contains(r##"width="112" height="8" rx="4" fill="#ffb74d""##));
         assert!(key_svg(&v(50), 100, true).contains(r##"width="56" height="8" rx="4" fill="#81c784""##));
@@ -1185,7 +1229,8 @@ mod tests {
             mode,
             press_at: None,
         };
-        let send = |app: &mut App, event: &str, ticks: i64| app.handle_deck(json!({"event": event, "context": "d", "payload": {"ticks": ticks}}));
+        let send =
+            |app: &mut App, event: &str, ticks: i64| app.handle_deck(json!({"event": event, "context": "d", "payload": {"ticks": ticks}}));
         // Nothing to control here, so each turn, press or hold gives one alert.
         let alerts = || sent.try_iter().filter(|m| m.contains("showAlert")).count();
         for action in [OUT_ACTION, IN_ACTION, "dev.deckplugins.activevolume.dial"] {

@@ -211,7 +211,14 @@ pub fn target(settings: &Value) -> Option<Option<crate::feeds::Target>> {
 
 #[test]
 fn the_country_of_an_old_place() {
-    let town = |name: &str, lat, lon, country: &str, region| api::Place { name: name.into(), detail: String::new(), lat, lon, country: country.into(), region };
+    let town = |name: &str, lat, lon, country: &str, region| api::Place {
+        name: name.into(),
+        detail: String::new(),
+        lat,
+        lon,
+        country: country.into(),
+        region,
+    };
     // Two towns of the same name, in different regions.
     let towns = [town("Helsinki", 61.12, 27.84, "FI", Some("FI-02")), town("Helsinki", 60.16952, 24.93545, "FI", Some("FI-18"))];
     assert_eq!(same_town(&towns, 60.16952, 24.93545), Some(("FI".into(), Some("FI-18".into()))));

@@ -169,9 +169,15 @@ fn the_radar_goes_before_the_forecast() {
     let now = 1797350700; // 16:05
     api::TEST_NOW.set(Some(now));
     let hour = |h: i64, code| Hour { time: api::minute_string(now / 3600 * 3600 + h * 3600), code, ..Default::default() };
-    let w = Weather { current: Current { code: 65, ..Default::default() }, hourly: vec![hour(0, 65), hour(1, 3), hour(2, 3), hour(3, 82)], ..Default::default() };
+    let w = Weather {
+        current: Current { code: 65, ..Default::default() },
+        hourly: vec![hour(0, 65), hour(1, 3), hour(2, 3), hour(3, 82)],
+        ..Default::default()
+    };
     let q = Query { lat: "0".into(), lon: "0".into(), temp_unit: "celsius".into(), wind_unit: "ms".into() };
-    let start = |radar: Option<&Radar>| Rules::new(&serde_json::json!({"riskCold": "off"})).find(&w, &q, radar, api::WET_RATE).first().map(|r| r.start);
+    let start = |radar: Option<&Radar>| {
+        Rules::new(&serde_json::json!({"riskCold": "off"})).find(&w, &q, radar, api::WET_RATE).first().map(|r| r.start)
+    };
     assert_eq!(start(None), Some(None));
     // Nothing falls now; later than the radar sees, the forecast counts.
     assert_eq!(start(Some(&Radar::even(now, 0.0))), Some(Some(now / 3600 * 3600 + 3 * 3600)));
@@ -196,9 +202,17 @@ fn knows_the_same_danger_by_other_names() {
         }
     }
     for (name, event) in [
-        ("High gusts", "Wind for sea areas"), ("High gusts", "Thunderstorm"), ("High gusts", "Winter Storm"), ("High gusts", "Wind Chill"),
-        ("Heavy rain", "Freezing rain"), ("Freezing rain", "Severe icing on ships"), ("Freezing rain", "Freezing fog"), ("Heat", "High Wind"),
-        ("Severe cold", "Low Water"), ("Heavy snow", "Flood"), ("Heavy snow", "Air Quality Alert"),
+        ("High gusts", "Wind for sea areas"),
+        ("High gusts", "Thunderstorm"),
+        ("High gusts", "Winter Storm"),
+        ("High gusts", "Wind Chill"),
+        ("Heavy rain", "Freezing rain"),
+        ("Freezing rain", "Severe icing on ships"),
+        ("Freezing rain", "Freezing fog"),
+        ("Heat", "High Wind"),
+        ("Severe cold", "Low Water"),
+        ("Heavy snow", "Flood"),
+        ("Heavy snow", "Air Quality Alert"),
     ] {
         assert!(!about(name, event), "{event} is not {name}");
     }

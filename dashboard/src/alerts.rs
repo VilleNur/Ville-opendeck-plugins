@@ -16,11 +16,8 @@ pub const IDS: [&str; 4] = ["wa", "tg", "mail", "updates"];
 /// Desktop launcher file, and the text that identifies its window to KWin.
 /// Always the full file name: gtk-launch adds ".desktop" only when the name
 /// doesn't already end in it, so "org.telegram.desktop" alone isn't found.
-const APPS: [(&str, &str); MSG] = [
-    ("zapfast.desktop", "zapfast"),
-    ("org.telegram.desktop.desktop", "telegram"),
-    ("io.github.billsecond.mailcraft.desktop", "mailcraft"),
-];
+const APPS: [(&str, &str); MSG] =
+    [("zapfast.desktop", "zapfast"), ("org.telegram.desktop.desktop", "telegram"), ("io.github.billsecond.mailcraft.desktop", "mailcraft")];
 /// Sources whose tray icon shows whether anything is unread: ZapFast adds a
 /// count badge, Telegram switches to its "attention" icon, MailCraft adds a red dot.
 pub const TRAY: [usize; MSG] = [WA, TG, MAIL];
@@ -47,7 +44,16 @@ pub fn monitor(tx: mpsc::Sender<usize>, look: mpsc::Sender<Duration>) {
             continue;
         }
         let mut cmd = Command::new("/usr/bin/stdbuf");
-        cmd.args(["-oL","/usr/bin/dbus-monitor","--session","--profile","type='method_call',interface='org.freedesktop.Notifications',member='Notify'","type='method_call',interface='org.freedesktop.portal.Notification',member='AddNotification'","type='signal',interface='org.kde.StatusNotifierItem',member='NewIcon'"]).stdout(Stdio::piped());
+        cmd.args([
+            "-oL",
+            "/usr/bin/dbus-monitor",
+            "--session",
+            "--profile",
+            "type='method_call',interface='org.freedesktop.Notifications',member='Notify'",
+            "type='method_call',interface='org.freedesktop.portal.Notification',member='AddNotification'",
+            "type='signal',interface='org.kde.StatusNotifierItem',member='NewIcon'",
+        ])
+        .stdout(Stdio::piped());
         deck_sdk::end_with_plugin(&mut cmd);
         if let Ok(mut child) = cmd.spawn() {
             let out = child.stdout.take().unwrap();
@@ -97,11 +103,7 @@ pub fn monitor(tx: mpsc::Sender<usize>, look: mpsc::Sender<Duration>) {
 }
 fn sender(line: &str) -> Option<&str> {
     let f: Vec<_> = line.split_whitespace().collect();
-    if f.len() < 8
-        || f[0] != "mc"
-        || !matches!(f[7], "Notify" | "AddNotification")
-        || !f[3].starts_with(':')
-    {
+    if f.len() < 8 || f[0] != "mc" || !matches!(f[7], "Notify" | "AddNotification") || !f[3].starts_with(':') {
         return None;
     }
     Some(f[3])
@@ -130,12 +132,7 @@ fn bus_pid(name: &str) -> Option<u32> {
         ])
         .output()
         .ok()?;
-    std::str::from_utf8(&out.stdout)
-        .ok()?
-        .split_whitespace()
-        .nth(1)?
-        .parse::<u32>()
-        .ok()
+    std::str::from_utf8(&out.stdout).ok()?.split_whitespace().nth(1)?.parse::<u32>().ok()
 }
 fn exe_name(pid: u32) -> Option<String> {
     let exe = fs::read_link(format!("/proc/{pid}/exe")).ok()?;
@@ -156,12 +153,7 @@ fn identify(name: &str) -> Option<usize> {
 /// a red dot: enough strongly red, opaque pixels. MailCraft's plain icon has none.
 fn has_red_dot(argb: &[u8]) -> bool {
     let px = argb.len() / 4;
-    let red = argb
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|p| p[0] > 128 && p[1] >= 170 && p[2] <= 110 && p[3] <= 110)
-        .count();
+    let red = argb.as_chunks::<4>().0.iter().filter(|p| p[0] > 128 && p[1] >= 170 && p[2] <= 110 && p[3] <= 110).count();
     px > 0 && red * 500 >= px
 }
 /// Whether a square tray icon (ARGB32) has ZapFast's unread badge: a disc in
@@ -188,12 +180,26 @@ fn has_badge(size: usize, argb: &[u8]) -> bool {
 /// `None` when the app has no tray icon (not running). Asks about every
 /// tray icon, so the result is remembered by [`watch_dots`].
 fn find_item(source: usize) -> Option<String> {
-    let names = Command::new("/usr/bin/busctl").args(["--user", "--timeout=2", "--json=short", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames"]).output().ok()?;
+    let names = Command::new("/usr/bin/busctl")
+        .args([
+            "--user",
+            "--timeout=2",
+            "--json=short",
+            "call",
+            "org.freedesktop.DBus",
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "ListNames",
+        ])
+        .output()
+        .ok()?;
     let names: Value = serde_json::from_slice(&names.stdout).ok()?;
-    names["data"][0].as_array()?.iter().filter_map(Value::as_str).find(|n| {
-        n.starts_with("org.kde.StatusNotifierItem-")
-            && identify(n) == Some(source)
-    }).map(String::from)
+    names["data"][0]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .find(|n| n.starts_with("org.kde.StatusNotifierItem-") && identify(n) == Some(source))
+        .map(String::from)
 }
 /// Read MailCraft's tray icon: `Some(true)` red dot, `Some(false)` none,
 /// `None` when MailCraft has no tray icon (not running).
@@ -204,7 +210,19 @@ fn mail_dot() -> Option<bool> {
 /// A tray icon's largest picture: its width and ARGB32 pixels. `None` if it
 /// can't be read (the icon is gone, e.g. the app restarted under a new name).
 fn read_pixmap(item: &str) -> Option<(usize, Vec<u8>)> {
-    let out = Command::new("/usr/bin/busctl").args(["--user", "--timeout=2", "--json=short", "get-property", item, "/StatusNotifierItem", "org.kde.StatusNotifierItem", "IconPixmap"]).output().ok()?;
+    let out = Command::new("/usr/bin/busctl")
+        .args([
+            "--user",
+            "--timeout=2",
+            "--json=short",
+            "get-property",
+            item,
+            "/StatusNotifierItem",
+            "org.kde.StatusNotifierItem",
+            "IconPixmap",
+        ])
+        .output()
+        .ok()?;
     if !out.status.success() {
         return None;
     }
@@ -226,11 +244,26 @@ fn read_whatsapp(item: &str) -> Option<bool> {
 /// Telegram's tray icon as "bus name/object path", or `None` when it has none.
 /// Telegram registers under a plain connection name, so ask the tray itself.
 fn find_telegram_item() -> Option<String> {
-    let out = Command::new("/usr/bin/busctl").args(["--user", "--timeout=2", "--json=short", "get-property", "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems"]).output().ok()?;
+    let out = Command::new("/usr/bin/busctl")
+        .args([
+            "--user",
+            "--timeout=2",
+            "--json=short",
+            "get-property",
+            "org.kde.StatusNotifierWatcher",
+            "/StatusNotifierWatcher",
+            "org.kde.StatusNotifierWatcher",
+            "RegisteredStatusNotifierItems",
+        ])
+        .output()
+        .ok()?;
     let v: Value = serde_json::from_slice(&out.stdout).ok()?;
-    v["data"].as_array()?.iter().filter_map(Value::as_str).find(|i| {
-        i.split_once('/').and_then(|(name, _)| identify(name)) == Some(TG)
-    }).map(String::from)
+    v["data"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .find(|i| i.split_once('/').and_then(|(name, _)| identify(name)) == Some(TG))
+        .map(String::from)
 }
 /// Whether a Telegram tray icon name means unread messages. The "mute" icon
 /// (only muted chats unread) counts as read: those chats send no alerts.
@@ -239,7 +272,19 @@ fn telegram_unread(icon: &str) -> Option<bool> {
 }
 fn read_telegram(item: &str) -> Option<bool> {
     let (name, path) = item.split_once('/')?;
-    let out = Command::new("/usr/bin/busctl").args(["--user", "--timeout=2", "--json=short", "get-property", name, &format!("/{path}"), "org.kde.StatusNotifierItem", "IconName"]).output().ok()?;
+    let out = Command::new("/usr/bin/busctl")
+        .args([
+            "--user",
+            "--timeout=2",
+            "--json=short",
+            "get-property",
+            name,
+            &format!("/{path}"),
+            "org.kde.StatusNotifierItem",
+            "IconName",
+        ])
+        .output()
+        .ok()?;
     if !out.status.success() {
         return None;
     }
@@ -298,13 +343,21 @@ pub fn watch_dots(look: mpsc::Receiver<Duration>) {
             if i == MAIL {
                 mail_due = None;
             }
-            let read = match i { WA => read_whatsapp, TG => read_telegram, _ => read_dot };
+            let read = match i {
+                WA => read_whatsapp,
+                TG => read_telegram,
+                _ => read_dot,
+            };
             let mut dot = items[i].as_deref().and_then(read);
             if dot.is_none() {
                 items[i] = if i == TG { find_telegram_item() } else { find_item(i) };
                 dot = items[i].as_deref().and_then(read);
             }
-            let v = match dot { None => 0, Some(false) => 1, Some(true) => 2 };
+            let v = match dot {
+                None => 0,
+                Some(false) => 1,
+                Some(true) => 2,
+            };
             if DOT[i].swap(v, Ordering::Relaxed) != v {
                 super::wake();
             }
@@ -369,13 +422,7 @@ pub fn counts(k: &Key, d: &Data) -> [usize; 4] {
 }
 pub fn latest(k: &Key, d: &Data) -> Option<usize> {
     let c = counts(k, d);
-    (0..4).filter(|&i| c[i] > 0).max_by_key(|&i| {
-        if i == UPD {
-            0
-        } else {
-            k.events[i].last().copied().unwrap_or(0)
-        }
-    })
+    (0..4).filter(|&i| c[i] > 0).max_by_key(|&i| if i == UPD { 0 } else { k.events[i].last().copied().unwrap_or(0) })
 }
 /// An update check started from the key is running (the key says "Checking").
 pub static CHECKING: AtomicBool = AtomicBool::new(false);
@@ -428,7 +475,9 @@ fn update_command(terminal: Option<&str>) -> Vec<String> {
 }
 fn run_update() {
     let cmd = update_command(kde_terminal().as_deref());
-    if let Ok(mut child) = deck_sdk::separate_command(&cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+    if let Ok(mut child) =
+        deck_sdk::separate_command(&cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+    {
         // Reap it whenever the window is closed.
         std::thread::spawn(move || {
             let _ = child.wait();
@@ -436,11 +485,7 @@ fn run_update() {
     }
 }
 pub fn press(k: &mut Key, d: &mut Data, held: bool) {
-    let action = if held {
-        opt(&k.s, "hold", "clear")
-    } else {
-        opt(&k.s, "tap", "latest")
-    };
+    let action = if held { opt(&k.s, "hold", "clear") } else { opt(&k.s, "tap", "latest") };
     match action {
         "clear" => {
             // GitHub updates are hidden only by a press that can see them.
@@ -562,7 +607,11 @@ pub fn raise_window(needle: &str, pids: &[u32]) {
 }
 fn run_script(path: &std::path::Path, name: &str) {
     let busctl = |args: &[&str]| Command::new("/usr/bin/busctl").arg("--user").args(args).output().ok();
-    let Some(out) = busctl(&["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", &path.to_string_lossy(), name]) else { return };
+    let Some(out) =
+        busctl(&["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", &path.to_string_lossy(), name])
+    else {
+        return;
+    };
     let Some(id) = std::str::from_utf8(&out.stdout).ok().and_then(|s| s.split_whitespace().nth(1)?.parse::<i32>().ok()) else { return };
     if id < 0 {
         return;
@@ -616,12 +665,20 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
     let checking = CHECKING.load(Ordering::Relaxed);
     let status = status(k, d);
     if rows.is_empty() {
-        if quiet(k, d) && let Some(face) = github::face(d) {
+        if quiet(k, d)
+            && let Some(face) = github::face(d)
+        {
             return face;
         }
         return card(
             status,
-            if checking { "Checking" } else if latest.is_none() { "Quiet" } else { "Alerts" },
+            if checking {
+                "Checking"
+            } else if latest.is_none() {
+                "Quiet"
+            } else {
+                "Alerts"
+            },
             "",
             "#7cd9cc",
             false,
@@ -639,7 +696,13 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
     let h = 114 / rows.len() as i32;
     for (r, i) in rows.iter().copied().enumerate() {
         let off = c[i] == 0 && is_off(k, d, i);
-        let color = if off { OFF_COLOR } else if c[i] == 0 { "#8494a9" } else { colors[i] };
+        let color = if off {
+            OFF_COLOR
+        } else if c[i] == 0 {
+            "#8494a9"
+        } else {
+            colors[i]
+        };
         let y = 26 + r as i32 * h;
         let value = if off {
             "off".into()
@@ -662,11 +725,7 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
         let x = if split { 2 + r as i32 * w } else { 2 };
         let y = if split { 26 } else { y };
         let height = if split { 114 } else { h };
-        body += &format!(
-            r#"<rect x="{x}" y="{y}" width="{}" height="{}" rx="8" fill="{color}" opacity="{opacity}"/>"#,
-            w - 2,
-            height - 3
-        );
+        body += &format!(r#"<rect x="{x}" y="{y}" width="{}" height="{}" rx="8" fill="{color}" opacity="{opacity}"/>"#, w - 2, height - 3);
         if split || rows.len() == 1 {
             let mid = x + w / 2;
             body += &txt(
@@ -676,17 +735,8 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
                 color,
                 if split { short[i] } else { names[i] },
             );
-            body += &txt(
-                mid,
-                104,
-                if split {
-                    if value.chars().count() > 1 || rows.len() > 3 { 20 } else { 30 }
-                } else {
-                    38
-                },
-                "white",
-                &value,
-            );
+            body +=
+                &txt(mid, 104, if split { if value.chars().count() > 1 || rows.len() > 3 { 20 } else { 30 } } else { 38 }, "white", &value);
         } else {
             // Four rows are tighter: slightly smaller text.
             let (ns, vs) = if rows.len() > 3 { (14, 17) } else { (16, 19) };
@@ -698,10 +748,7 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
 }
 #[test]
 fn meta_only() {
-    assert_eq!(
-        sender("mc 10 5 :1.22 kde /path org.freedesktop.Notifications Notify"),
-        Some(":1.22")
-    );
+    assert_eq!(sender("mc 10 5 :1.22 kde /path org.freedesktop.Notifications Notify"), Some(":1.22"));
     assert!(sender("sig 1 1 :1.2 bus path test NameLost").is_none());
 }
 #[test]
@@ -724,10 +771,12 @@ fn how_often_icons_are_read() {
     assert!(AFTER_NOTICE + TICK < Duration::from_secs(15));
 }
 #[test]
-fn match_running_messengers(){
- if let Ok(ids)=std::env::var("DECK_TEST_BUS"){
- for (i,id) in ids.split(',').enumerate(){assert_eq!(identify(id),Some(i));}
- }
+fn match_running_messengers() {
+    if let Ok(ids) = std::env::var("DECK_TEST_BUS") {
+        for (i, id) in ids.split(',').enumerate() {
+            assert_eq!(identify(id), Some(i));
+        }
+    }
 }
 #[test]
 fn sources_by_executable() {
@@ -790,10 +839,12 @@ fn whatsapp_badge_detection() {
     for size in [22, 32, 48, 64] {
         // A round one-colour icon and a fully solid one: no badge until it is drawn.
         let c = size as f32 / 2.0;
-        let round: Vec<u8> = (0..size * size).flat_map(|i| {
-            let d = ((i % size) as f32 + 0.5 - c).hypot((i / size) as f32 + 0.5 - c);
-            [if d < c { 255 } else { 0 }, 255, 255, 255]
-        }).collect();
+        let round: Vec<u8> = (0..size * size)
+            .flat_map(|i| {
+                let d = ((i % size) as f32 + 0.5 - c).hypot((i / size) as f32 + 0.5 - c);
+                [if d < c { 255 } else { 0 }, 255, 255, 255]
+            })
+            .collect();
         for mut icon in [round, vec![255; size * size * 4], vec![0; size * size * 4]] {
             assert!(!has_badge(size, &icon), "{size}");
             add_badge(size, &mut icon);

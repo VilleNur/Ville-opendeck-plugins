@@ -28,9 +28,7 @@ pub struct Icons {
 impl Icons {
     pub fn new() -> Icons {
         let home = std::env::var("HOME").unwrap_or_default();
-        let mut data_dirs = vec![PathBuf::from(
-            std::env::var("XDG_DATA_HOME").unwrap_or_else(|_| format!("{home}/.local/share")),
-        )];
+        let mut data_dirs = vec![PathBuf::from(std::env::var("XDG_DATA_HOME").unwrap_or_else(|_| format!("{home}/.local/share")))];
         let sys = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
         data_dirs.extend(sys.split(':').filter(|s| !s.is_empty()).map(PathBuf::from));
         for extra in [format!("{home}/.local/share/flatpak/exports/share"), "/var/lib/flatpak/exports/share".into()] {
@@ -230,9 +228,13 @@ fn parse_desktop(path: &Path) -> AppMeta {
         if !in_entry {
             continue;
         }
-        if meta.name.is_none() && let Some(v) = line.strip_prefix("Name=") {
+        if meta.name.is_none()
+            && let Some(v) = line.strip_prefix("Name=")
+        {
             meta.name = Some(v.trim().to_string());
-        } else if meta.icon.is_none() && let Some(v) = line.strip_prefix("Icon=") {
+        } else if meta.icon.is_none()
+            && let Some(v) = line.strip_prefix("Icon=")
+        {
             meta.icon = Some(v.trim().to_string());
         }
     }
@@ -270,11 +272,7 @@ pub fn svg_to_png_uri(data: &[u8]) -> Option<String> {
     let mut pixmap = resvg::tiny_skia::Pixmap::new(ICON_PX, ICON_PX)?;
     let dx = (ICON_PX as f32 - size.width() * scale) / 2.0;
     let dy = (ICON_PX as f32 - size.height() * scale) / 2.0;
-    resvg::render(
-        &tree,
-        resvg::tiny_skia::Transform::from_translate(dx, dy).pre_scale(scale, scale),
-        &mut pixmap.as_mut(),
-    );
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_translate(dx, dy).pre_scale(scale, scale), &mut pixmap.as_mut());
     Some(png_uri(&pixmap.encode_png().ok()?))
 }
 

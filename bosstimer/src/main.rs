@@ -143,7 +143,12 @@ impl Config {
             let v = &settings[k];
             v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)).or_else(|| v.as_str()?.trim().parse().ok()).unwrap_or(d).clamp(lo, hi)
         };
-        Config { spawn_minute: n("spawnMinute", 0, 0, 59), before: n("before", 3, 0, 15), after: n("after", 3, 0, 30), window: n("window", 5, 1, 30) }
+        Config {
+            spawn_minute: n("spawnMinute", 0, 0, 59),
+            before: n("before", 3, 0, 15),
+            after: n("after", 3, 0, 30),
+            window: n("window", 5, 1, 30),
+        }
     }
 }
 
@@ -190,7 +195,10 @@ fn mmss(s: i64) -> String {
 fn render(label: &str, clock: &str, secs: u32, ph: &Phase, show_minutes: bool, dim: bool) -> String {
     let label = label.to_uppercase();
     let t = |y: f64, size: f64, weight: u32, color: &str, s: &str| {
-        format!(r#"<text x="72" y="{y}" font-size="{size}" font-weight="{weight}" text-anchor="middle" fill="{color}">{}</text>"#, xml_escape(s))
+        format!(
+            r#"<text x="72" y="{y}" font-size="{size}" font-weight="{weight}" text-anchor="middle" fill="{color}">{}</text>"#,
+            xml_escape(s)
+        )
     };
     // The line above the countdown, smaller when the name is long.
     let head = |color: &str, state: &str| {
@@ -244,13 +252,14 @@ struct Instance {
     settings: Value,
     last: String,
     /// Preview of the alert colours, started by a key press.
-    demo_since: Option<Instant>, sounded: Option<i64>,
+    demo_since: Option<Instant>,
+    sounded: Option<i64>,
     /// When the key went down, and whether that press already became a hold.
     pressed: Option<Instant>,
     held: bool,
 }
 
-fn view(inst: &Instance, (h,m,s): (u32,u32,u32), dim: bool) -> String {
+fn view(inst: &Instance, (h, m, s): (u32, u32, u32), dim: bool) -> String {
     let cfg = Config::from(&inst.settings);
     let label = inst.settings["label"].as_str().map(str::trim).filter(|s| !s.is_empty()).unwrap_or("Boss");
 
@@ -304,11 +313,11 @@ fn in_flash_window(cfg: Config, rel: i64) -> bool {
 #[test]
 fn pulse_boundaries() {
     let c = Config::from(&serde_json::json!({}));
-    for (sec, expected) in [(3539,false),(3540,true),(3599,true),(0,true),(59,true),(60,false)] {
-        assert_eq!(in_flash_window(c,sec),expected);
+    for (sec, expected) in [(3539, false), (3540, true), (3599, true), (0, true), (59, true), (60, false)] {
+        assert_eq!(in_flash_window(c, sec), expected);
     }
-    assert!(!in_flash_window(Config{before:0,..c},3599));
-    assert!(!in_flash_window(Config{after:0,..c},0));
+    assert!(!in_flash_window(Config { before: 0, ..c }, 3599));
+    assert!(!in_flash_window(Config { after: 0, ..c }, 0));
 }
 
 fn main() {
@@ -328,7 +337,18 @@ fn main() {
                 let ctx = key(&ev["context"]);
                 match ev.event() {
                     "willAppear" => {
-                        instances.insert(ctx, Instance { context: ev.context(), settings: ev.settings(), last: String::new(), demo_since: None, sounded:None, pressed: None, held: false });
+                        instances.insert(
+                            ctx,
+                            Instance {
+                                context: ev.context(),
+                                settings: ev.settings(),
+                                last: String::new(),
+                                demo_since: None,
+                                sounded: None,
+                                pressed: None,
+                                held: false,
+                            },
+                        );
                     }
                     "willDisappear" => {
                         instances.remove(&ctx);
@@ -393,20 +413,27 @@ fn main() {
                     inst.demo_since = None;
                 }
             }
-            let cfg=Config::from(&inst.settings);
-            let (h,m,s)=local_hms();
-            let sec=(m*60+s) as i64;
-            let rel=(sec-cfg.spawn_minute*60).rem_euclid(3600);
-            let lead=match inst.settings["chime"].as_str(){Some("spawn")=>0,Some("before") if cfg.before>0=>cfg.before*60,_=>-1};
-            let stamp=chrono::Local::now().timestamp()/60;
-            if lead>=0 && (rel+lead).rem_euclid(3600)<2 && inst.sounded!=Some(stamp) && inst.demo_since.is_none(){
-                inst.sounded=Some(stamp);
-                std::thread::spawn(||{let _=std::process::Command::new("/usr/bin/paplay").args(["--volume=30000","/usr/share/sounds/freedesktop/stereo/bell.oga"]).status();});
+            let cfg = Config::from(&inst.settings);
+            let (h, m, s) = local_hms();
+            let sec = (m * 60 + s) as i64;
+            let rel = (sec - cfg.spawn_minute * 60).rem_euclid(3600);
+            let lead = match inst.settings["chime"].as_str() {
+                Some("spawn") => 0,
+                Some("before") if cfg.before > 0 => cfg.before * 60,
+                _ => -1,
+            };
+            let stamp = chrono::Local::now().timestamp() / 60;
+            if lead >= 0 && (rel + lead).rem_euclid(3600) < 2 && inst.sounded != Some(stamp) && inst.demo_since.is_none() {
+                inst.sounded = Some(stamp);
+                std::thread::spawn(|| {
+                    let _ = std::process::Command::new("/usr/bin/paplay")
+                        .args(["--volume=30000", "/usr/share/sounds/freedesktop/stereo/bell.oga"])
+                        .status();
+                });
             }
-            let pulse = inst.settings["flash"] == true
-                && (inst.demo_since.is_some() || in_flash_window(cfg, rel));
+            let pulse = inst.settings["flash"] == true && (inst.demo_since.is_some() || in_flash_window(cfg, rel));
             // Alternate once per second, keeping the countdown legible throughout.
-            let face = view(inst, (h,m,s), pulse && s % 2 == 1);
+            let face = view(inst, (h, m, s), pulse && s % 2 == 1);
             let svg = deck_sdk::style(face, &inst.settings);
             if svg != inst.last {
                 deck.set_image(&inst.context, &svg_data_uri(&svg));
@@ -435,9 +462,23 @@ mod tests {
         // Longest of a few tries: the clock's own next second may be just as near.
         let wait = |hold: &str| {
             let settings = serde_json::json!({"hold": hold});
-            let inst = Instance { context: Value::Null, settings, last: String::new(), demo_since: None, sounded: None, pressed: Some(Instant::now() - HOLD), held: false };
+            let inst = Instance {
+                context: Value::Null,
+                settings,
+                last: String::new(),
+                demo_since: None,
+                sounded: None,
+                pressed: Some(Instant::now() - HOLD),
+                held: false,
+            };
             let map = HashMap::from([(String::new(), inst)]);
-            (0..3).map(|_| { std::thread::sleep(Duration::from_millis(20)); next_wait(&map) }).max().unwrap()
+            (0..3)
+                .map(|_| {
+                    std::thread::sleep(Duration::from_millis(20));
+                    next_wait(&map)
+                })
+                .max()
+                .unwrap()
         };
         assert_eq!(wait("launch"), Duration::from_millis(5));
         assert!(wait("none") > Duration::from_millis(5));

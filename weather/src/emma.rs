@@ -203,7 +203,13 @@ fn simplify(ring: &[Point]) -> Vec<Point> {
 fn lines(feature: &Value) -> Option<(String, String)> {
     let p = &feature["properties"];
     let code = p["code"].as_str()?;
-    let name = p["name"].as_str().unwrap_or("").split(|c: char| c == '|' || c.is_whitespace()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    let name = p["name"]
+        .as_str()
+        .unwrap_or("")
+        .split(|c: char| c == '|' || c.is_whitespace())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
     if code.len() < 5 || !code.bytes().all(|b| b.is_ascii_alphanumeric()) || code.starts_with("DE") || sea(code) {
         return None;
     }
@@ -213,11 +219,19 @@ fn lines(feature: &Value) -> Option<(String, String)> {
     let mut rings: Vec<Vec<(i32, i32)>> = vec![];
     for part in parts {
         // The first ring is the outline, the others are holes.
-        let ring: Vec<Point> = part[0].as_array()?.iter().filter_map(|p| Some((p[0].as_f64()?, p[1].as_f64()?))).filter(|p| p.0.abs() <= 180.0 && p.1.abs() <= 90.0).collect();
+        let ring: Vec<Point> = part[0]
+            .as_array()?
+            .iter()
+            .filter_map(|p| Some((p[0].as_f64()?, p[1].as_f64()?)))
+            .filter(|p| p.0.abs() <= 180.0 && p.1.abs() <= 90.0)
+            .collect();
         if ring.len() < 3 {
             continue;
         }
-        let mut points: Vec<_> = simplify(&ring).into_iter().map(|(x, y)| ((x * 1000.0).round_ties_even() as i32, (y * 1000.0).round_ties_even() as i32)).collect();
+        let mut points: Vec<_> = simplify(&ring)
+            .into_iter()
+            .map(|(x, y)| ((x * 1000.0).round_ties_even() as i32, (y * 1000.0).round_ties_even() as i32))
+            .collect();
         points.dedup();
         rings.push(points);
     }
@@ -232,7 +246,14 @@ fn lines(feature: &Value) -> Option<(String, String)> {
     for ring in rings {
         text += &format!("{code}|{name}|");
         let mut last = (0, 0);
-        let steps: Vec<_> = ring.iter().map(|p| { let s = format!("{} {}", p.0 - last.0, p.1 - last.1); last = *p; s }).collect();
+        let steps: Vec<_> = ring
+            .iter()
+            .map(|p| {
+                let s = format!("{} {}", p.0 - last.0, p.1 - last.1);
+                last = *p;
+                s
+            })
+            .collect();
         text += &steps.join(" ");
         text.push('\n');
     }
@@ -329,7 +350,11 @@ fn newest(site: &str) -> Result<String, String> {
 }
 
 fn download(site: &str, date: &str) -> Result<String, String> {
-    let mut child = curl(&format!("{site}{FILES}{START}{date}.json"), 300).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
+    let mut child = curl(&format!("{site}{FILES}{START}{date}.json"), 300)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
     let text = convert(child.stdout.take().ok_or("no answer from curl")?.take(LARGEST));
     // It may still be sending, if the file made no sense.
     let _ = child.kill();
@@ -341,7 +366,9 @@ fn download(site: &str, date: &str) -> Result<String, String> {
 }
 
 fn cached(dir: &Path) -> Option<(String, PathBuf)> {
-    let dates = std::fs::read_dir(dir).ok()?.filter_map(|f| Some(f.ok()?.file_name().to_str()?.strip_prefix("areas-")?.strip_suffix(".txt")?.to_string()));
+    let dates = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|f| Some(f.ok()?.file_name().to_str()?.strip_prefix("areas-")?.strip_suffix(".txt")?.to_string()));
     dates.max().map(|d| (d.clone(), dir.join(format!("areas-{d}.txt"))))
 }
 
@@ -443,7 +470,8 @@ fn ask(every: Duration) {
     s.busy = true;
     let check = s.table.is_some();
     std::thread::spawn(move || {
-        let result = std::panic::catch_unwind(|| load(SITE, &crate::api::cache_dir().ok_or("no home folder")?, check)).unwrap_or_else(|_| Err("worker failed".into()));
+        let result = std::panic::catch_unwind(|| load(SITE, &crate::api::cache_dir().ok_or("no home folder")?, check))
+            .unwrap_or_else(|_| Err("worker failed".into()));
         let mut s = STORE.lock().unwrap();
         s.busy = false;
         match result {
@@ -457,7 +485,16 @@ fn ask(every: Duration) {
                 }
                 s.fails += 1;
                 // It is a large file: don't keep a bad connection busy with it.
-                s.due = Some(Instant::now() + Duration::from_secs(match s.fails { 1 => 5, 2 => 30, 3 => 120, 4 => 600, _ => 3600 }));
+                s.due = Some(
+                    Instant::now()
+                        + Duration::from_secs(match s.fails {
+                            1 => 5,
+                            2 => 30,
+                            3 => 120,
+                            4 => 600,
+                            _ => 3600,
+                        }),
+                );
             }
         }
         drop(s);
@@ -533,20 +570,24 @@ mod tests {
         std::thread::spawn(move || {
             for c in server.incoming() {
                 let mut c = c.unwrap();
-                let head: Vec<_> = BufReader::new(c.try_clone().unwrap()).lines().map_while(Result::ok).take_while(|l| !l.is_empty()).collect();
+                let head: Vec<_> =
+                    BufReader::new(c.try_clone().unwrap()).lines().map_while(Result::ok).take_while(|l| !l.is_empty()).collect();
                 let path = head[0].split(' ').nth(1).unwrap().to_string();
                 let body = answers.iter().find(|(end, _)| path.ends_with(end)).map(|a| a.1.clone());
                 log.lock().unwrap().push(path);
                 let status = if body.is_some() { "200 OK" } else { "404 Not Found" };
                 let body = body.unwrap_or_default();
-                let _ = write!(c, "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n", body.len()).and_then(|()| c.write_all(&body));
+                let _ = write!(c, "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n", body.len())
+                    .and_then(|()| c.write_all(&body));
             }
         });
         (site, asked)
     }
     fn list(dates: &[&str]) -> Vec<u8> {
         let mut files: Vec<_> = dates.iter().map(|d| json!({"name": format!("{START}{d}.json")})).collect();
-        files.extend(["README.md", "MeteoAlarm_Geocodes-Aliases_2099_01_01.csv", "MeteoAlarm_Geocodes_../../x.json"].map(|n| json!({"name": n})));
+        files.extend(
+            ["README.md", "MeteoAlarm_Geocodes-Aliases_2099_01_01.csv", "MeteoAlarm_Geocodes_../../x.json"].map(|n| json!({"name": n})),
+        );
         Value::from(files).to_string().into_bytes()
     }
 
@@ -554,7 +595,11 @@ mod tests {
     fn downloads_once_and_again_when_there_is_a_newer_file() {
         let dir = std::env::temp_dir().join(format!("deck-weather-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let files = || std::fs::read_dir(&dir).map(|d| d.map(|f| f.unwrap().file_name().into_string().unwrap()).collect::<Vec<_>>()).unwrap_or_default();
+        let files = || {
+            std::fs::read_dir(&dir)
+                .map(|d| d.map(|f| f.unwrap().file_name().into_string().unwrap()).collect::<Vec<_>>())
+                .unwrap_or_default()
+        };
         let count = |asked: &Arc<Mutex<Vec<String>>>| asked.lock().unwrap().len();
         let whole = SAMPLE.as_bytes().to_vec();
         // Nothing half done is kept: no list, a broken file, a short one, an error page.
@@ -563,7 +608,8 @@ mod tests {
             assert!(load(&serve(vec![("per_page=100", list(&["2026_11_13"])), ("2026_11_13.json", bad)]).0, &dir, false).is_err());
         }
         assert!(files().is_empty());
-        let (site, asked) = serve(vec![("per_page=100", list(&["2025_08_12", "2026_11_13", "2026_02_20"])), ("2026_11_13.json", whole.clone())]);
+        let (site, asked) =
+            serve(vec![("per_page=100", list(&["2025_08_12", "2026_11_13", "2026_02_20"])), ("2026_11_13.json", whole.clone())]);
         assert_eq!(load(&site, &dir, false).ok().unwrap().table.0.len(), 6);
         assert_eq!((files(), count(&asked)), (vec!["areas-2026_11_13.txt".to_string()], 2));
         // From now on it comes from the cache.
@@ -597,9 +643,25 @@ mod tests {
         assert_eq!(name("AT", 47.237, 9.598), "Feldkirch");
         assert_eq!(name("IT", 45.464, 9.190), "Lombardia"); // Milan
         let towns = [
-            (60.098, 19.934), (61.058, 28.189), (62.79, 22.84), (61.688, 27.273), (64.227, 27.728), (60.996, 24.464), (63.838, 23.13),
-            (62.242, 25.748), (60.868, 26.704), (66.503, 25.729), (61.498, 23.76), (63.096, 21.616), (62.601, 29.764), (65.012, 25.469),
-            (62.893, 27.678), (60.983, 25.662), (61.486, 21.798), (60.1699, 24.9384), (60.4515, 22.2687),
+            (60.098, 19.934),
+            (61.058, 28.189),
+            (62.79, 22.84),
+            (61.688, 27.273),
+            (64.227, 27.728),
+            (60.996, 24.464),
+            (63.838, 23.13),
+            (62.242, 25.748),
+            (60.868, 26.704),
+            (66.503, 25.729),
+            (61.498, 23.76),
+            (63.096, 21.616),
+            (62.601, 29.764),
+            (65.012, 25.469),
+            (62.893, 27.678),
+            (60.983, 25.662),
+            (61.486, 21.798),
+            (60.1699, 24.9384),
+            (60.4515, 22.2687),
         ];
         for (i, (lat, lon)) in towns.into_iter().enumerate() {
             assert_eq!(table.finnish_region((lon, lat)), Some(format!("FI-{:02}", i + 1).as_str()), "{lat} {lon}");

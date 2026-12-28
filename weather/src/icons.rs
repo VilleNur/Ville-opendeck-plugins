@@ -133,7 +133,8 @@ pub fn icon_body(code: u32, is_day: bool) -> String {
         Sky::Fog => {
             s += &cloud(0.0, -6.0, 1.0, CLOUD_DARK);
             for (y, x1, x2) in [(46.0, 12.0, 52.0), (53.0, 8.0, 46.0), (60.0, 16.0, 56.0)] {
-                s += &format!(r#"<line x1="{x1}" y1="{y}" x2="{x2}" y2="{y}" stroke="{CLOUD}" stroke-width="3.5" stroke-linecap="round"/>"#);
+                s +=
+                    &format!(r#"<line x1="{x1}" y1="{y}" x2="{x2}" y2="{y}" stroke="{CLOUD}" stroke-width="3.5" stroke-linecap="round"/>"#);
             }
         }
     }
@@ -155,10 +156,7 @@ pub fn icon_body(code: u32, is_day: bool) -> String {
 
 /// A standalone SVG document (for the touch strip).
 pub fn icon_svg(code: u32, is_day: bool) -> String {
-    format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">{}</svg>"#,
-        icon_body(code, is_day)
-    )
+    format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">{}</svg>"#, icon_body(code, is_day))
 }
 
 /// An arrow showing where the wind blows *to* (meteorological direction is where it comes *from*).

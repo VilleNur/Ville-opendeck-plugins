@@ -53,7 +53,9 @@ mod tests {
             }
             self.0.write(&buf[..buf.len().min(1)])
         }
-        fn flush(&mut self) -> io::Result<()> { Ok(()) }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
 
     #[test]

@@ -17,10 +17,7 @@ impl Panel {
 fn label(x: i32, y: i32, width: i32, size: i32, color: &str, t: &str) -> String {
     let n = t.chars().count().max(1) as i32;
     let px = (width * 16 / (n * 10)).clamp(9, size);
-    format!(
-        r#"<text x="{x}" y="{y}" font-size="{px}" fill="{color}">{}</text>"#,
-        xml_escape(t)
-    )
+    format!(r#"<text x="{x}" y="{y}" font-size="{px}" fill="{color}">{}</text>"#, xml_escape(t))
 }
 fn panel(p: &Panel, x: i32, y: i32, w: i32, h: i32) -> String {
     let Panel { source, name, time, color: c, both } = p;
@@ -33,7 +30,8 @@ fn panel(p: &Panel, x: i32, y: i32, w: i32, h: i32) -> String {
         w - 10
     );
     // Without a heading the name has its room.
-    let (gap_max, room, shift) = if source.is_empty() && !both { (if h < 60 { 21 } else { 26 }, 24, 0) } else { (21, 36, if h < 60 { 8 } else { 6 }) };
+    let (gap_max, room, shift) =
+        if source.is_empty() && !both { (if h < 60 { 21 } else { 26 }, 24, 0) } else { (21, 36, if h < 60 { 8 } else { 6 }) };
     r += &match (*both, source.as_str()) {
         (true, "") => label(m, y + 19, w - 4, 18, c, "!!"),
         (false, "") => String::new(),
@@ -55,22 +53,12 @@ fn panel(p: &Panel, x: i32, y: i32, w: i32, h: i32) -> String {
     let n = lines.len() as i32;
     let gap = ((h - room) / n).clamp(10, gap_max);
     for (i, l) in lines.iter().enumerate() {
-        let mut line = l
-            .chars()
-            .take(if w < 100 { 12 } else { 21 })
-            .collect::<String>();
+        let mut line = l.chars().take(if w < 100 { 12 } else { 21 }).collect::<String>();
         if line.len() < l.len() {
             line.pop();
             line.push('…');
         }
-        r += &label(
-            m,
-            y + h / 2 + shift + (2 * i as i32 + 1 - n) * gap / 2,
-            w - 4,
-            gap,
-            "#ffffff",
-            &line,
-        );
+        r += &label(m, y + h / 2 + shift + (2 * i as i32 + 1 - n) * gap / 2, w - 4, gap, "#ffffff", &line);
     }
     r += &label(m, y + h - 5, w - 6, 13, c, time);
     r
@@ -85,7 +73,18 @@ pub(super) struct Panels {
 
 impl Panels {
     #[allow(clippy::too_many_arguments)]
-    pub fn new(source: &str, area: &str, list: &[&Alert], risks: &[Risk], place: &str, forecast: &str, official: &str, same_place: bool, now: i64, s: &Value) -> Panels {
+    pub fn new(
+        source: &str,
+        area: &str,
+        list: &[&Alert],
+        risks: &[Risk],
+        place: &str,
+        forecast: &str,
+        official: &str,
+        same_place: bool,
+        now: i64,
+        s: &Value,
+    ) -> Panels {
         let sides = s["layout"] == "sides";
         // Who says it is told only when there is nothing to warn about, or when
         // something is wrong with it. A warning needs the room.
@@ -118,7 +117,12 @@ impl Panels {
             })
             .collect();
         let bad = matches!(official, "Offline" | "Stale" | "Incomplete" | "No source");
-        let state = Panel::new(if names || bad || official == "Loading" { source } else { "" }, official, area, if bad { "#ff9977" } else { COLORS[0] });
+        let state = Panel::new(
+            if names || bad || official == "Loading" { source } else { "" },
+            official,
+            area,
+            if bad { "#ff9977" } else { COLORS[0] },
+        );
         let place: String = place.chars().take(if risks.is_empty() { 12 } else { 10 }).collect();
         // Risks from a forecast that couldn't be renewed are marked too.
         let heading = match forecast {
@@ -159,7 +163,11 @@ impl Panels {
             cards.append(&mut model);
         }
         if cards.len() == 1 {
-            cards.push(if bad { Panel::new("", "Others", "not known", COLORS[0]) } else { Panel::new(if names { source } else { "" }, "No other", "alerts", COLORS[0]) });
+            cards.push(if bad {
+                Panel::new("", "Others", "not known", COLORS[0])
+            } else {
+                Panel::new(if names { source } else { "" }, "No other", "alerts", COLORS[0])
+            });
         }
         Panels { sides, left: cards, right: vec![] }
     }
@@ -197,7 +205,9 @@ fn render(list: &[&Alert], risks: &[Risk], forecast: &str, official: &str, pos: 
 fn incomplete_feed_is_shown() {
     let a = Alert { start: 1, end: 3, level: 1, event: "Wind".into(), ..Default::default() };
     let risk = [Risk { name: "Thunder", start: None, end: 3602 }];
-    let draw = |list: &[&Alert], layout: &str, pos| render(list, &risk, "Off", "Incomplete", pos, serde_json::json!({"layout": layout, "model": true}));
+    let draw = |list: &[&Alert], layout: &str, pos| {
+        render(list, &risk, "Off", "Incomplete", pos, serde_json::json!({"layout": layout, "model": true}))
+    };
     // Without warnings it is there at once, with one it takes its turn after it.
     assert!(draw(&[], "priority", 0).contains("Incomplete"));
     assert!(draw(&[], "sides", 0).contains("Incomplete"));
@@ -208,7 +218,9 @@ fn incomplete_feed_is_shown() {
 fn old_forecast_is_marked() {
     let thunder = [Risk { name: "Thunder", start: None, end: 3602 }];
     for layout in ["priority", "sides"] {
-        let draw = |risks: &[Risk], forecast: &str| render(&[], risks, forecast, "No alerts", 0, serde_json::json!({"layout": layout, "model": true}));
+        let draw = |risks: &[Risk], forecast: &str| {
+            render(&[], risks, forecast, "No alerts", 0, serde_json::json!({"layout": layout, "model": true}))
+        };
         let old = draw(&thunder, "Stale").to_lowercase();
         assert!(old.contains("thunder") && old.contains("stale") && old.contains("helsinki"), "{layout}");
         assert!(!draw(&thunder, "No risks").to_lowercase().contains("stale"));
@@ -225,7 +237,11 @@ fn severity_order() {
 fn every_card_gets_its_turn() {
     let alert = |event: &str| Alert { start: 1, end: 3, level: 1, event: event.into(), ..Default::default() };
     let (a, b) = (alert("Fog"), alert("Dust"));
-    let risks = [Risk { name: "Thunder", start: None, end: 3602 }, Risk { name: "Heat", start: Some(7200), end: 10800 }, Risk { name: "Gusts", start: None, end: 3602 }];
+    let risks = [
+        Risk { name: "Thunder", start: None, end: 3602 },
+        Risk { name: "Heat", start: Some(7200), end: 10800 },
+        Risk { name: "Gusts", start: None, end: 3602 },
+    ];
     for layout in ["priority", "sides"] {
         let s = serde_json::json!({"layout": layout, "model": true});
         for list in [&[][..], &[&a], &[&a, &b]] {
@@ -279,7 +295,11 @@ fn names_show_when_nothing_else_does() {
         };
         let clear = all(&[], &[], "No risks", "No alerts");
         assert!(clear.contains(">FMI<") && clear.contains(">Forecast<"), "{layout}");
-        for svg in [all(&[], &gusts, "No risks", "No alerts"), all(&[&wind], &[], "No risks", "No alerts"), all(&[&wind], &gusts, "No risks", "No alerts")] {
+        for svg in [
+            all(&[], &gusts, "No risks", "No alerts"),
+            all(&[&wind], &[], "No risks", "No alerts"),
+            all(&[&wind], &gusts, "No risks", "No alerts"),
+        ] {
             assert!(!svg.contains("FMI") && !svg.contains("Forecast"), "{layout}");
         }
         assert!(all(&[&wind], &gusts, "No risks", "No alerts").contains(">!!<"), "{layout}");
