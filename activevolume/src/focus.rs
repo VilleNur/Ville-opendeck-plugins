@@ -176,6 +176,11 @@ mod tests {
         std::thread::sleep(Duration::from_millis(100));
         load_from(&conn, &dir).unwrap();
         assert!(rx.recv_timeout(Duration::from_secs(5)).is_ok());
+        // After a reload the old copy may still be there: the new one takes its name.
+        let (tx, rx) = std::sync::mpsc::channel();
+        let new = serve(bus(), Box::new(move |w| drop(tx.send(w)))).unwrap();
+        load_from(&new, &dir).unwrap();
+        assert!(rx.recv_timeout(Duration::from_secs(5)).is_ok());
         std::fs::remove_dir_all(dir).unwrap();
         daemon.kill().unwrap();
         daemon.wait().unwrap();

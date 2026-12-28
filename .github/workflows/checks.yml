@@ -1,0 +1,36 @@
+# Builds and tests every push. It only reads the repository and has no secrets.
+name: Checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy libarchive-tools shellcheck dbus-daemon
+          rustup toolchain install 1.101.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.101.0
+      - name: Formatting
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Plugin folders
+        run: python3 -I system/check-plugin --source plugins/*.sdPlugin
+      - name: Shell scripts
+        run: shellcheck install.sh
+      - name: Installer and health check
+        run: python3 -m unittest discover -s tests -v
+      - name: Build as the installer does
+        run: ./install.sh --dry-run

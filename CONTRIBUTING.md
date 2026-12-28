@@ -9,4 +9,4 @@ This is a one-person hobby project, made with an AI assistant. It is public so t
 
 **Before you post a log or a picture,** remove what is private: your town, your user name, and the names of your apps and windows.
 
-**Security problems:** don't open an issue. Use *Report a vulnerability* on the repository's Security page, which only the owner can read.
+**Security problems:** don't open an issue. Use *Report a vulnerability* on the repository's Security page, which only the owner can read. See [SECURITY.md](SECURITY.md).

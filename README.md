@@ -38,8 +38,8 @@ cd Ville-opendeck-plugins
 
 The script does the following:
 
-1. Builds the six programs with `cargo build --release`.
-2. Copies the plugin folders to `~/.config/opendeck/plugins/`.
+1. Builds the six programs with `cargo build --release --locked` and checks that every plugin is complete.
+2. Puts them in `~/.config/opendeck/plugins/`. If anything fails here, the old versions of all six come back.
 3. Writes installable packages to `dist/*.streamDeckPlugin`.
 4. Turns on a small check that restarts a plugin if it stops (see *Health check*).
 5. Asks the running OpenDeck to load the plugins with `opendeck --reload-plugin <id>`. This does not restart OpenDeck.
@@ -49,23 +49,45 @@ OpenDeck's **action list** only refreshes when OpenDeck restarts or when a plugi
 - Restart OpenDeck, or
 - Open the **Plugin Manager**, choose **Install from file** and pick the files in `dist/`.
 
-Use `./install.sh --no-load` to build and copy without touching the running OpenDeck.
+| Option | What it does |
+|---|---|
+| `--dry-run` | Builds and checks everything, says what it would install, and installs nothing |
+| `--no-load` | Installs, but leaves the running OpenDeck alone: it uses the new versions from its next start |
+| `--no-health` | Doesn't install or change the health check |
+
+If OpenDeck or the health check doesn't accept something, the script says so and ends with an error, but the plugins are installed. It respects `XDG_CONFIG_HOME`.
+
+**To go back to an older version:** `git checkout <commit>` and run `./install.sh` again. Settings and saved timers work with both.
 
 The script installs all six. To keep only some, delete the folders of the others from `~/.config/opendeck/plugins/` afterwards and restart OpenDeck.
 
-**To uninstall:** remove the plugins in OpenDeck's Plugin Manager, and run `systemctl --user disable --now deck-health.timer`. What they saved is in `~/.local/state/deckplugins/` and `~/.cache/deck-weather/`.
+**To uninstall:** remove the plugins in OpenDeck's Plugin Manager, and run `systemctl --user disable --now deck-health.timer`. What they saved is in `~/.local/state/deckplugins/` and `~/.cache/deck-weather/`, or under `XDG_STATE_HOME` and `XDG_CACHE_HOME` if you use those.
 
 OpenDeck keeps your layout and each key's settings in `~/.config/opendeck/`, not here. Back that folder up separately.
 
 ## Privacy
 
-Only the weather plugin uses the internet. It sends the position of the town you chose, and what you type into the town search, to [Open-Meteo](https://open-meteo.com/). In and around the Nordic countries the position also goes to MET Norway for the rain radar. For warnings, Bright Sky (Germany), MET Norway, the NWS (USA) and ECCC (Canada) get it too. FMI is told nothing about your place, and MeteoAlarm only the country. Like any website, they see your IP address.
+Only the weather plugin uses the internet. It sends the position of the town you chose, and what you type into the town search, to [Open-Meteo](https://open-meteo.com/). In and around the Nordic countries the position also goes to MET Norway for the rain radar. For warnings, Bright Sky (Germany), MET Norway, the NWS (USA) and ECCC (Canada) get it too. FMI is told nothing about your place, and MeteoAlarm only the country. Like any website, they see your IP address. The position is rounded: to about 100 m for the forecast, because Open-Meteo corrects the temperature for the height of the ground, and to about 1 km for the others.
 
 The other five send nothing anywhere. The alerts key sees notifications arrive, but only looks at which app sent them. The volume plugin sees which window has focus, and keeps that to itself. There are no statistics and no reports to the author.
 
+**What stays on your computer:**
+
+| Where | What | How long |
+|---|---|---|
+| OpenDeck's settings | Each key's options, with your town and its position, and the last town for new keys | Until you remove the key or the plugin |
+| `~/.cache/deck-weather/` | The latest forecasts, without the place or its position, and MeteoAlarm's map of areas | Forecasts older than a day are removed at the next download |
+| `~/.local/state/deckplugins/` | Running timers, which alert sources you have cleared, and which GitHub updates you have hidden. Nothing about messages | Until you delete it |
+
+Only your own user can open the last two folders. You can delete the cache at any time: the plugin downloads what it needs again.
+
+```bash
+rm -r ~/.cache/deck-weather
+```
+
 ## Health check
 
-`system/deck-health` restarts one of these plugins if it has stopped, checked every 2 minutes. It works when OpenDeck is started by Plasma's autostart, and otherwise does nothing. It logs only restarts and errors: `journalctl --user -u deck-health`. It lives outside OpenDeck, in `~/.local/lib/opendeck/`, with a service and timer in `~/.config/systemd/user/`. `install.sh` installs it. To turn it off: `systemctl --user disable --now deck-health.timer`.
+`system/deck-health` restarts one of these plugins if it has stopped, checked every 2 minutes. It works when OpenDeck is started by Plasma's autostart, and otherwise does nothing. A plugin that keeps stopping is restarted less and less often, up to every 6 hours. It logs only restarts and errors: `journalctl --user -u deck-health`. It lives outside OpenDeck, in `~/.local/lib/opendeck/`, with a service and timer in `~/.config/systemd/user/`. `install.sh` installs it. To turn it off: `systemctl --user disable --now deck-health.timer`.
 
 ## Message & Update Alerts
 
@@ -317,7 +339,19 @@ target/release/fakedeck plugins/dev.deckplugins.weather.sdPlugin /tmp/t.txt /tmp
 
 It runs the program inside the plugin folder, which `install.sh` puts there. Building it downloads `streamdeck-strip-render` from GitHub, at a fixed commit.
 
-Run the tests with `cargo test --workspace --locked`. Some read the real tray icons and need those apps running.
+A script can also run shell commands (`run …`), but only with `--allow-shell`. Then it can do anything you can, so use only scripts you trust.
+
+Run the tests like this:
+
+```bash
+cargo test --workspace --locked
+```
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+The second one tests `install.sh` and `deck-health` in temporary folders, with stand-ins for OpenDeck and systemd. A few tests read the real tray icons or KWin; they run only when you set their `DECK_TEST_…` variable. GitHub runs all this, `cargo fmt --check`, Clippy and ShellCheck on every push, and `cargo audit` every Monday (`.github/workflows/`).
 
 Test hooks: `ACTIVEVOLUME_INSTANCE=test` runs a second copy of the volume plugin with its own D-Bus name and KWin script, so it doesn't disturb the installed one. `WEATHER_NOW` (unix seconds) and `BOSSTIMER_NOW` (`HH:MM:SS`) pin the clock.
 

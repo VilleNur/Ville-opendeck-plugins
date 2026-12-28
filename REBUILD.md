@@ -62,7 +62,7 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 | Warnings of the same kind and level that follow each other are one card. The list in the settings keeps them apart | FMI has one for each day, so "to 00:00" was wrong when it went on. Not for the whole country, where they may be different places |
 | Canada's warnings keep their whole name, Germany's violet is a level of its own, and the list says that the NWS colours are ours | ECCC's licence allows no changes to a warning. Checked 2026-12-28 with the terms of every source |
 | All downloads use `curl` (`web.rs`) | There were two methods. Without the library the program is 2 MB instead of 6 |
-| Requests to MET Norway, and only those, carry a GitHub page as contact (`CONTACT` in `web.rs`) and the version | They ask for it, and may block programs without it. They don't accept a private repository, so it is the public profile. If the plugins get a public repository, use that |
+| Requests to MET Norway, and only those, carry a GitHub page as contact (`CONTACT` in `web.rs`) and the version | They ask for it, and may block programs without it. They don't accept a private repository, so it is this public one |
 | A dry spell is told with both ends, "Dry 15:30–18:00" | "Dry till 16:00" under rain that went on until 15:30 was read as dry now |
 | Light rain in the hourly forecast doesn't count when the radar sees none for half of that hour and the 15-minute forecast has the rest dry. Heavier rain needs the whole hour | The radar reaches 2 hours, so the second hour was never covered in full and kept its drizzle |
 | Rain and wind share a view | A rain chart is empty on most days |
@@ -70,7 +70,14 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 | The new views use only what was already downloaded (and `cloud_cover`, in the same request) | No extra traffic for more views |
 | MIT licence, and a table of the data's own terms in the README | All libraries allow it. The weather data has other terms, and a stranger has to see them |
 | Bug reports yes, pull requests no | Asked for: a project for one person. GitHub can switch pull requests off for a repository |
-| `chrono`, `zvariant`, `rustybuzz` and `ttf-parser` stay for now | Checked 2026-12-28 against the RustSec list: no longer maintained, but no known holes. `zbus` 6 replaces `zvariant`; the font ones come with `resvg` |
+| `jiff` for times and `zbus` 6 for D-Bus (2026-12-28) | `chrono`, `zvariant`, `zvariant_derive` and `zbus_names` are no longer maintained. `jiff` gave the same times as `chrono` over 2024–2031 in seven time zones. It doesn't read year 9999, which some services use for "no end": `api::timestamp` does |
+| `resvg` stays at 0.47 | From 0.49 it draws many app icons without their gradients. The unmaintained `rustybuzz` and `ttf-parser` are only in `tools/fakedeck`, through OpenDeck's own strip renderer, and in no plugin |
+| `install.sh` replaces all six plugins or none | It used to delete the old folder before copying the new one. Now all are built and checked first, then swapped by renaming, and put back if one fails |
+| KWin scripts are written only to `XDG_RUNTIME_DIR` | Anyone can write to /tmp, and KWin runs what is in the file |
+| The forecast's position has three decimals, the others two | Two are enough for rain and warnings. Open-Meteo corrects for height, and in the mountains 1 km is several degrees |
+| Forecast files are named by a hash and lose their position; older than a day are removed | The names used to have the coordinates. A hash can be guessed by trying places, so the folder is also closed to others |
+| Library updates by hand, no Dependabot pull requests | Pull requests are off. The weekly audit tells about real holes |
+| `rustfmt.toml` with 140 characters | Closest to how the code was already written |
 | The README says at the top that an AI wrote it | Asked for. People should know before they run it |
 | A public copy starts with a fresh history | The old one has the code of Next Class, a built-in home town and earlier versions that need the removed outlines |
 | `deck-health` runs outside OpenDeck | It has to work when a plugin has stopped |
@@ -104,12 +111,14 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 - **Helper programs started plainly:** a reload kills the plugin, and its `pactl subscribe` stayed behind each time. Start long-running helpers with `deck_sdk::end_with_plugin`.
 - **Adding up an app's processor time before comparing two samples:** the app's use disappeared whenever one of its processes ended. Compare each process first.
 - **An open settings page overwriting what a key press changed:** the page must listen for `didReceiveSettings`.
+- **Forgetting a key when it leaves the deck:** changing the profile wiped the alerts it had counted. They are now kept aside until it returns.
+- **Trusting that an update check worked:** a failed check looked like a finished one. The key says "Check failed" until one works.
 - **Not a problem, checked 2026-12-22:** the volume plugin's D-Bus name after a reload. zbus takes it over from the old copy, so no retry is needed.
 
 ## How to check a rebuild
 
-1. `cargo test`, and `tools/fakedeck` for pictures of the keys and the strip without the hardware.
-2. `./install.sh`, then see that all six run and their logs are clean.
+1. `cargo test --workspace --locked`, `python3 -m unittest discover -s tests`, `cargo clippy --workspace --all-targets`, and `tools/fakedeck` for pictures of the keys and the strip without the hardware.
+2. `./install.sh --dry-run`, then `./install.sh`, and see that all six run and their logs are clean.
 3. Try the gestures by hand: turning and pressing can't be tested without the device.
 4. Volume: focus a browser with sound playing, reload the plugin, and see that it still follows the focus.
 5. Alerts: send a real message, read it on the phone, and see the key clear.
