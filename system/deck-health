@@ -1,0 +1,36 @@
+#!/usr/bin/python3
+"""Reload a plugin that isn't running, if it is still missing 15 seconds later."""
+import json, os, subprocess, time
+from pathlib import Path
+unit='app-opendeck@autostart.service'
+def pid():
+    return subprocess.check_output(['systemctl','--user','show',unit,'-p','MainPID','--value'],text=True).strip()
+main=pid()
+if not main.isdigit() or main=='0': raise SystemExit
+root=Path.home()/'.config/opendeck/plugins'
+path=Path(os.environ['XDG_RUNTIME_DIR'])/'deck-health.json'
+try: state=json.loads(path.read_text())
+except (OSError,ValueError): state={}
+# OpenDeck has just started, and its plugins may still be starting.
+new=state.get('main')!=main
+if new: state={'main':main}
+def live():
+    return set(line.split()[0] for line in subprocess.check_output(['ps','-u',str(os.getuid()),'-o','args='],text=True).splitlines() if line.startswith(str(root)+'/'))
+def missing():
+    """Installed plugins that aren't running, except those reloaded in the last 5 minutes."""
+    running=live(); out=[]
+    for n in ('activevolume','sysmon','weather','nextclass','bosstimer','timer','dashboard'):
+        plugin=f'dev.deckplugins.{n}.sdPlugin'
+        exe=str(root/plugin/'x86_64-unknown-linux-gnu/bin'/f'opendeck-{n}')
+        if exe not in running and os.access(exe,os.X_OK) and time.monotonic()>=state.get(n,0): out.append((n,plugin))
+    return out
+first=[] if new else missing()
+if first:
+    time.sleep(15)
+    for n,plugin in missing():
+        if (n,plugin) not in first or main!=pid(): continue
+        print('Recovering',plugin,flush=True)
+        state[n]=time.monotonic()+300
+        try: subprocess.run(['/usr/bin/opendeck','--reload-plugin',plugin],timeout=6)
+        except subprocess.TimeoutExpired: pass
+path.write_text(json.dumps(state))

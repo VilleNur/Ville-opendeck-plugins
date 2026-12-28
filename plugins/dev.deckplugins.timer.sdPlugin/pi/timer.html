@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="pi.css" />
+</head>
+<body>
+	<div class="row"><label for="label">Name</label><input type="text" id="label" maxlength="12" placeholder="Timer" /></div>
+	<div class="row"><label for="step">Each tap adds</label><select id="step" data-default="5">
+		<option value="0.5">30 seconds</option>
+		<option value="1">1 minute</option>
+		<option value="2">2 minutes</option>
+		<option value="3">3 minutes</option>
+		<option value="5">5 minutes</option>
+		<option value="10">10 minutes</option>
+		<option value="15">15 minutes</option>
+		<option value="20">20 minutes</option>
+		<option value="25">25 minutes</option>
+		<option value="30">30 minutes</option>
+		<option value="45">45 minutes</option>
+		<option value="60">1 hour</option>
+		<option value="90">1½ hours</option>
+		<option value="120">2 hours</option>
+		<option value="custom">Your own number…</option>
+	</select></div>
+	<div class="row" data-custom="step"><label for="stepCustom">Your own</label><div class="inline"><input type="text" id="stepCustom" inputmode="decimal" placeholder="7" /><span class="muted">minutes (1.5 = 1 min 30 s)</span></div></div>
+	<div class="row"><label for="first">First tap starts</label><select id="first" data-default="same">
+		<option value="same">The same as each tap</option>
+		<option value="0.5">30 seconds</option>
+		<option value="1">1 minute</option>
+		<option value="2">2 minutes</option>
+		<option value="3">3 minutes</option>
+		<option value="5">5 minutes</option>
+		<option value="10">10 minutes</option>
+		<option value="15">15 minutes</option>
+		<option value="20">20 minutes</option>
+		<option value="25">25 minutes</option>
+		<option value="30">30 minutes</option>
+		<option value="45">45 minutes</option>
+		<option value="60">1 hour</option>
+		<option value="90">1½ hours</option>
+		<option value="120">2 hours</option>
+		<option value="custom">Your own number…</option>
+	</select></div>
+	<div class="row" data-custom="first"><label for="firstCustom">Your own</label><div class="inline"><input type="text" id="firstCustom" inputmode="decimal" placeholder="7" /><span class="muted">minutes (1.5 = 1 min 30 s)</span></div></div>
+	<div class="row"><label for="tap">Tap while running</label><select id="tap" data-default="add">
+		<option value="add">Add time</option>
+		<option value="pause">Pause / continue</option>
+		<option value="restart">Start over</option>
+		<option value="none">Do nothing</option>
+	</select></div>
+	<div class="row"><label for="hold">Hold while running</label><select id="hold" data-default="cancel">
+		<option value="cancel">Cancel the timer</option>
+		<option value="pause">Pause / continue</option>
+		<option value="restart">Start over</option>
+		<option value="none">Same as a tap</option>
+	</select></div>
+	<div class="row"><label for="idleHold">Hold with no timer</label><select id="idleHold" data-default="hour">
+		<option value="hour">Ring at the next full hour (:00)</option>
+		<option value="half">Ring at the next :00 or :30</option>
+		<option value="none">Same as a tap</option>
+	</select></div>
+	<div class="row"><label for="doneTap">Tap when done</label><select id="doneTap" data-default="stop">
+		<option value="stop">Stop the alert</option>
+		<option value="again">Run the same time again</option>
+	</select></div>
+	<details class="box" open><summary>When time is up</summary>
+	<div class="row"><label for="sound">Sound</label><select id="sound" data-default="alarm">
+		<option value="alarm">Alarm clock</option>
+		<option value="ocean">Alarm clock (KDE Ocean)</option>
+		<option value="chime">Chime</option>
+		<option value="bell">Bell</option>
+		<option value="off">Off</option>
+	</select></div>
+	<div class="row"><label for="volume">Loudness</label><select id="volume" data-default="normal">
+		<option value="quiet">Quiet</option>
+		<option value="normal">Normal</option>
+		<option value="loud">Loud</option>
+	</select></div>
+	<div class="row"><label for="repeat">Play it</label><select id="repeat" data-default="10">
+		<option value="once">Once</option>
+		<option value="10">For 10 seconds</option>
+		<option value="30">For 30 seconds</option>
+		<option value="60">For 1 minute</option>
+		<option value="300">For 5 minutes</option>
+	</select></div>
+	<div class="row"><label></label><button type="button" id="try">Try the sound</button></div>
+	<div class="row"><label for="flash">Flash the key</label><select id="flash" data-default="60">
+		<option value="off">No</option>
+		<option value="15">For 15 seconds</option>
+		<option value="60">For 1 minute</option>
+		<option value="300">For 5 minutes</option>
+		<option value="always">Until I tap it</option>
+	</select></div>
+	<div class="row"><label style="width: auto; flex: 1"><input type="checkbox" id="notify" /> Show a notification</label></div>
+		<p class="muted">Tapping the key stops the sound and the flashing.</p>
+	</details>
+	<details class="box"><summary>Appearance</summary>
+	<div class="row"><label for="idle">With no timer</label><select id="idle" data-default="symbol">
+		<option value="symbol">A faint symbol</option>
+		<option value="text">Name, time and ring</option>
+	</select></div>
+	<div class="row"><label for="look">Time left as</label><select id="look" data-default="ring">
+		<option value="ring">A ring</option>
+		<option value="fill">A falling level</option>
+		<option value="plain">Only the numbers</option>
+	</select></div>
+	<div class="row"><label for="color">Colour</label><select id="color" data-default="#54e6a1">
+		<option value="#54e6a1">Green</option>
+		<option value="#59c1ff">Blue</option>
+		<option value="#c2a2ff">Lilac</option>
+		<option value="#ff8fc7">Pink</option>
+		<option value="#ffbf56">Amber</option>
+		<option value="#ff7b7b">Red</option>
+		<option value="#f4f7ff">White</option>
+	</select></div>
+	<div class="row"><label style="width: auto; flex: 1"><input type="checkbox" id="warn" /> Orange during the last minute</label></div>
+	<div class="row"><label style="width: auto; flex: 1"><input type="checkbox" id="until" /> Show the time it ends</label></div>
+	<div class="row"><label for="accent">Key frame</label><select id="accent" data-default="">
+		<option value="">None</option>
+		<option value="#6bdcca">Mint</option>
+		<option value="#60bfff">Sky</option>
+		<option value="#c2a2ff">Lilac</option>
+		<option value="#ffbf56">Amber</option>
+		<option value="#f4f7ff">White</option>
+	</select></div>
+	<div class="row"><label for="font">Key text</label><select id="font" data-default="">
+		<option value="">Original</option>
+		<option value="sans">Noto Sans</option>
+		<option value="mono">Noto Sans Mono</option>
+	</select></div>
+	</details>
+	<p class="muted">The timer keeps running if you switch profile, restart OpenDeck or let the computer sleep. The computer doesn't wake up for it: if it ended meanwhile, the key alerts when you're back.</p>
+<script>
+function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+	actionInfo = JSON.parse(actionInfo);
+	const { context, action } = actionInfo;
+	const settings = actionInfo.payload.settings || {};
+	const ws = new WebSocket("ws://localhost:" + port);
+	ws.onopen = () => ws.send(JSON.stringify({ event: registerEvent, uuid }));
+	const showCustom = () => {
+		for (const row of document.querySelectorAll("[data-custom]")) row.style.display = document.getElementById(row.dataset.custom).value === "custom" ? "" : "none";
+	};
+	for (const el of document.querySelectorAll("input, select")) {
+		const k = el.id, flag = el.type === "checkbox";
+		if (flag) el.checked = settings[k] ?? true; else el.value = settings[k] ?? el.dataset.default ?? "";
+		el.addEventListener("change", () => {
+			settings[k] = flag ? el.checked : el.value.trim();
+			showCustom();
+			ws.send(JSON.stringify({ event: "setSettings", context, payload: settings }));
+		});
+	}
+	document.getElementById("try").addEventListener("click", () => ws.send(JSON.stringify({ event: "sendToPlugin", action, context, payload: { test: "sound" } })));
+	showCustom();
+}
+</script>
+</body>
+</html>

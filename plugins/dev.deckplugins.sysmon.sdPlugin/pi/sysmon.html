@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="pi.css" />
+</head>
+<body>
+	<div class="row">
+		<label>Pages</label>
+		<div id="views" class="muted"></div>
+	</div>
+	<div class="row"><label for="interval">Update every</label><select id="interval">
+		<option value="500">0.5 s</option><option value="1000">1 s</option><option value="2000">2 s</option>
+	</select></div>
+	<div class="row"><label for="window">Graph length</label><select id="window">
+		<option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option>
+	</select></div>
+	<div class="row"><label for="tempUnit">Temperature</label><select id="tempUnit">
+		<option value="c">°C</option><option value="f">°F</option>
+	</select></div>
+	<div class="row"><label for="netUnit">Network speed</label><select id="netUnit">
+		<option value="bytes">Bytes (MB/s)</option><option value="bits">Bits (Mb/s)</option>
+	</select></div>
+	<div class="row"><label for="cpuWarn">CPU warning</label><div class="inline"><input type="number" id="cpuWarn" min="50" max="110" /><span class="muted">°C — orange 10° below, red at this</span></div></div>
+	<div class="row"><label for="gpuWarn">GPU warning</label><div class="inline"><input type="number" id="gpuWarn" min="50" max="115" /><span class="muted">°C hot spot</span></div></div>
+	<div class="row"><label for="cycle">Auto-cycle pages</label><div class="inline"><input type="number" id="cycle" min="0" max="120" /><span class="muted">s (0 = off)</span></div></div>
+	<div class="row"><label for="back">Back to first page</label><div class="inline"><input type="number" id="back" min="0" max="600" /><span class="muted">s after last turn (0 = off; ignored while auto-cycling)</span></div></div>
+	<p class="muted">Dial: turn to change page, press for the first page, tap the strip for the next page, long-touch to reset the peaks.<br />
+	Key: press for the next page, hold to reset the peaks.</p>
+<details class="box"><summary>Appearance</summary><div class="row"><label for="accent">Key frame / dial title</label><select data-option id="accent"><option value="">Original</option><option value="#6bdcca">Mint</option><option value="#60bfff">Sky</option><option value="#c2a2ff">Lilac</option><option value="#ffbf56">Amber</option><option value="#f4f7ff">White</option></select></div><div class="row"><label for="font">Key text</label><select data-option id="font"><option value="">Original</option><option value="sans">Noto Sans</option><option value="mono">Noto Sans Mono</option></select></div></details>
+<script>
+const VIEWS = [
+	["overview", "Overview (CPU, GPU, RAM, VRAM)"],
+	["cpu", "CPU — load, temperature, clock"],
+	["gpu", "GPU — load, hot spot, power, fan"],
+	["vram", "VRAM"],
+	["ram", "RAM and swap"],
+	["net", "Network up/down"],
+	["disk", "Disk read/write"],
+	["temps", "Temperatures (CPU, GPU, SSD, RAM)"],
+	["top", "Top apps by CPU"],
+	["batteries", "Device batteries (mouse, keyboard, tablet)"],
+];
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+	actionInfo = JSON.parse(actionInfo);
+	const context = actionInfo.context;
+	let settings = actionInfo.payload.settings || {};
+	const ws = new WebSocket("ws://localhost:" + port);
+ for(const el of document.querySelectorAll("[data-option]")){
+   const k=el.id, flag=el.type==="checkbox";
+   if(flag) el.checked=settings[k]??el.checked; else el.value=settings[k]??el.value;
+   el.addEventListener("change",()=>{
+     settings[k]=flag?el.checked:el.value;
+     ws.send(JSON.stringify({event:"setSettings",context,payload:settings}));
+   });
+ }
+	ws.onopen = () => ws.send(JSON.stringify({ event: registerEvent, uuid }));
+	const save = () => ws.send(JSON.stringify({ event: "setSettings", context, payload: settings }));
+	const $ = (id) => document.getElementById(id);
+	const chosen = new Set(settings.views ?? VIEWS.map((v) => v[0]));
+	$("views").innerHTML = VIEWS.map(([k, label]) =>
+		'<label class="inline"><input type="checkbox" data-view="' + k + '"' + (chosen.has(k) ? " checked" : "") + "> " + esc(label) + "</label>").join("");
+	$("views").addEventListener("change", () => {
+		settings.views = [...document.querySelectorAll("[data-view]")].filter((c) => c.checked).map((c) => c.dataset.view);
+		save();
+	});
+	const defaults = { interval: "1000", window: "60", tempUnit: "c", netUnit: "bytes", cpuWarn: 85, gpuWarn: 95, cycle: 0, back: 0 };
+	for (const [k, d] of Object.entries(defaults)) {
+		const el = $(k);
+		el.value = settings[k] ?? d;
+		el.addEventListener("change", () => {
+			settings[k] = el.type === "number" ? Number(el.value) : el.value;
+			save();
+		});
+	}
+}
+</script>
+</body>
+</html>

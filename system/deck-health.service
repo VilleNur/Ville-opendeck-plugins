@@ -1,0 +1,8 @@
+[Unit]
+Description=Recover stopped OpenDeck plugins
+[Service]
+Type=oneshot
+# Not a "Starting" and a "Finished" line for every check; what the script prints is kept.
+LogLevelMax=notice
+SyslogLevel=notice
+ExecStart=/usr/bin/python3 %h/.local/lib/opendeck/deck-health

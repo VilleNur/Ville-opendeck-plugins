@@ -1,0 +1,52 @@
+{
+	"Name": "System Monitor",
+	"Description": "CPU, GPU, VRAM, RAM, network, disk, temperatures, top apps and device batteries with live graphs. Pages can be switched off.",
+	"Author": "Ville",
+	"Version": "1.0.2",
+	"CodePaths": {
+		"x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-sysmon"
+	},
+	"CodePathLin": "x86_64-unknown-linux-gnu/bin/opendeck-sysmon",
+	"Icon": "icons/plugin",
+	"CategoryIcon": "icons/plugin",
+	"Category": "System Monitor",
+	"SDKVersion": 2,
+	"OS": [
+		{
+			"Platform": "linux"
+		}
+	],
+	"Software": {
+		"MinimumVersion": "6.0"
+	},
+	"Actions": [
+		{
+			"Name": "System Monitor",
+			"UUID": "dev.deckplugins.sysmon.monitor",
+			"Icon": "icons/plugin",
+			"Tooltip": "Dial: turn to change page, press for the first page, tap for the next, long-touch to reset peaks. Key: press for the next page, hold to reset peaks.",
+			"Controllers": [
+				"Encoder",
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "icons/plugin",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			],
+			"Encoder": {
+				"layout": "layouts/sysmon-rows.json",
+				"TriggerDescription": {
+					"Rotate": "Change page",
+					"Push": "First page",
+					"Touch": "Next page",
+					"LongTouch": "Reset peaks"
+				}
+			},
+			"PropertyInspectorPath": "pi/sysmon.html"
+		}
+	]
+}

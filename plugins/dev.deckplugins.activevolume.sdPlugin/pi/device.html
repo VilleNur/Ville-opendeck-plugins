@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="pi.css" />
+</head>
+<body>
+	<div class="row">
+		<label for="step">Step per notch</label>
+		<div class="inline"><input type="range" id="step" min="1" max="10" step="1" /><span id="stepValue"></span></div>
+	</div>
+	<div class="row">
+		<label for="label">Name shown</label>
+		<input type="text" id="label" placeholder="device's own short name" />
+	</div>
+	<div class="row">
+		<label for="allowBoost">Allow above 100%</label>
+		<div class="inline"><input type="checkbox" id="allowBoost" /><span class="muted">up to 150%</span></div>
+	</div>
+	<div class="box">
+		<div class="inline" style="justify-content: space-between"><b>Devices</b><button id="refresh">Refresh</button></div>
+		<div id="statusText" class="muted">Waiting for plugin…</div>
+	</div>
+	<p class="muted">Turn: volume · Press dial or tap strip: mute · Hold the dial or long-touch the strip: make the next device the default (● marks the current one).</p>
+<details class="box"><summary>Appearance</summary><div class="row"><label for="accent">Key frame / dial title</label><select data-option id="accent"><option value="">Original</option><option value="#6bdcca">Mint</option><option value="#60bfff">Sky</option><option value="#c2a2ff">Lilac</option><option value="#ffbf56">Amber</option><option value="#f4f7ff">White</option></select></div><div class="row"><label for="font">Key text</label><select data-option id="font"><option value="">Original</option><option value="sans">Noto Sans</option><option value="mono">Noto Sans Mono</option></select></div></details>
+<script>
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+	actionInfo = JSON.parse(actionInfo);
+	const context = actionInfo.context;
+	const action = actionInfo.action;
+	let settings = actionInfo.payload.settings || {};
+	const ws = new WebSocket("ws://localhost:" + port);
+ for(const el of document.querySelectorAll("[data-option]")){
+   const k=el.id, flag=el.type==="checkbox";
+   if(flag) el.checked=settings[k]??el.checked; else el.value=settings[k]??el.value;
+   el.addEventListener("change",()=>{
+     settings[k]=flag?el.checked:el.value;
+     ws.send(JSON.stringify({event:"setSettings",context,payload:settings}));
+   });
+ }
+	const $ = (id) => document.getElementById(id);
+	const ask = () => ws.send(JSON.stringify({ event: "sendToPlugin", action, context, payload: { request: "status" } }));
+	ws.onopen = () => { ws.send(JSON.stringify({ event: registerEvent, uuid })); ask(); };
+	const save = () => {
+		settings = { ...settings, step: Number($("step").value), allowBoost: $("allowBoost").checked, label: $("label").value.trim() };
+		$("stepValue").textContent = settings.step + "%";
+		ws.send(JSON.stringify({ event: "setSettings", context, payload: settings }));
+	};
+	$("step").value = settings.step ?? 2;
+	$("stepValue").textContent = $("step").value + "%";
+	$("allowBoost").checked = settings.allowBoost ?? false;
+	$("label").value = settings.label ?? "";
+	$("label").addEventListener("change", save);
+	$("step").addEventListener("input", save);
+	$("allowBoost").addEventListener("change", save);
+	$("refresh").addEventListener("click", ask);
+	ws.onmessage = (msg) => {
+		const data = JSON.parse(msg.data);
+		if (data.event !== "sendToPropertyInspector") return;
+		const p = data.payload || {};
+		if (!p.devices) return;
+		$("statusText").innerHTML = esc(p.status) + "<ul>" + (p.devices.map((d) => "<li>" + esc(d) + "</li>").join("") || "<li>none</li>") + "</ul>";
+	};
+}
+</script>
+</body>
+</html>

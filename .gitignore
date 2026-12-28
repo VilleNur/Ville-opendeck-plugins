@@ -1,0 +1,5 @@
+/target
+/dist
+/plugins/*/x86_64-unknown-linux-gnu/
+# Notes about one person's own computers
+/PRIVATE.md

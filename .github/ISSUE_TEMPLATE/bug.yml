@@ -1,0 +1,43 @@
+name: Bug report
+description: Something doesn't work as the README says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. **Leave out your town, user name and the names of your apps and windows**, also from logs and pictures.
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - Weather
+        - Weather Warnings
+        - Volume
+        - Hourly Boss Timer
+        - Countdown Timer
+        - System Monitor
+        - Message & Update Alerts
+        - Installing, or something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: What was on the key, what did you do, and does it happen every time?
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: Distribution, desktop, OpenDeck version, kind of deck
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The last lines of `~/.local/share/opendeck/logs/plugins/<plugin id>.sdPlugin.log`, without anything private.
+      render: text

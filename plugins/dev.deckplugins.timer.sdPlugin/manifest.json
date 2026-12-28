@@ -1,0 +1,42 @@
+{
+	"Name": "Countdown Timer",
+	"Description": "A countdown timer key: tap to start, tap again to add time, hold to cancel.",
+	"Author": "Ville",
+	"Version": "1.0.0",
+	"CodePaths": {
+		"x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-timer"
+	},
+	"CodePathLin": "x86_64-unknown-linux-gnu/bin/opendeck-timer",
+	"Icon": "icons/plugin",
+	"CategoryIcon": "icons/plugin",
+	"Category": "Countdown Timer",
+	"SDKVersion": 2,
+	"OS": [
+		{
+			"Platform": "linux"
+		}
+	],
+	"Software": {
+		"MinimumVersion": "6.0"
+	},
+	"Actions": [
+		{
+			"Name": "Countdown Timer",
+			"UUID": "dev.deckplugins.timer.countdown",
+			"Icon": "icons/plugin",
+			"Tooltip": "Tap to start, tap again to add time, hold to cancel. Hold with no timer to ring at the next full hour. All of it can be changed.",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "icons/plugin",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			],
+			"PropertyInspectorPath": "pi/timer.html"
+		}
+	]
+}

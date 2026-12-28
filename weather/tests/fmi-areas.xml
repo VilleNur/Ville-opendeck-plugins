@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Four real warnings from 2026, cut down to what the plugin reads. In order: municipalities only,
+     regions and municipalities, sea areas, and Lake Saimaa, which has no code.
+     Copyright Finnish Meteorological Institute, CC BY 4.0. -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+<id>https://alerts.fmi.fi/cap/feed/atom_en-GB.xml</id>
+<updated>2026-12-25T09:53:00Z</updated>
+<entry><content type="text/xml"><cap:alert>
+ <cap:identifier>urn:oid:2.49.0.1.246.0.0.2026.30966780.190634333450167046141867974889776014888</cap:identifier>
+ <cap:status>Actual</cap:status>
+ <cap:msgType>Update</cap:msgType>
+ <cap:scope>Public</cap:scope>
+ <cap:info>
+  <cap:language>en-GB</cap:language>
+  <cap:event>Traffic weather warning</cap:event>
+  <cap:severity>Moderate</cap:severity>
+  <cap:onset>2026-12-28T16:00:00+02:00</cap:onset>
+  <cap:expires>2026-12-29T16:00:00+02:00</cap:expires>
+  <cap:area><cap:areaDesc>Keminmaa</cap:areaDesc><cap:geocode><cap:valueName>FI-kuntanumero</cap:valueName><cap:value>241</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Sodankylä</cap:areaDesc><cap:geocode><cap:valueName>FI-kuntanumero</cap:valueName><cap:value>758</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Rovaniemi</cap:areaDesc><cap:geocode><cap:valueName>FI-kuntanumero</cap:valueName><cap:value>698</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Posio</cap:areaDesc><cap:geocode><cap:valueName>FI-kuntanumero</cap:valueName><cap:value>614</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Pudasjärvi</cap:areaDesc><cap:geocode><cap:valueName>FI-kuntanumero</cap:valueName><cap:value>615</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Kittilä</cap:areaDesc><cap:geocode><cap:valueName>FI-kuntanumero</cap:valueName><cap:value>261</cap:value></cap:geocode></cap:area>
+ </cap:info>
+</cap:alert></content></entry>
+<entry><content type="text/xml"><cap:alert>
+ <cap:identifier>urn:oid:2.49.0.1.246.0.0.2026.1437826.293963825224653765984661745801326197731</cap:identifier>
+ <cap:status>Actual</cap:status>
+ <cap:msgType>Update</cap:msgType>
+ <cap:scope>Public</cap:scope>
+ <cap:info>
+  <cap:language>en-GB</cap:language>
+  <cap:event>Traffic weather warning</cap:event>
+  <cap:severity>Moderate</cap:severity>
+  <cap:onset>2026-01-17T17:23:45+02:00</cap:onset>
+  <cap:expires>2026-01-17T23:00:00+02:00</cap:expires>
+  <cap:area><cap:areaDesc>North Ostrobothnia</cap:areaDesc><cap:geocode><cap:valueName>ISO 3166-2</cap:valueName><cap:value>FI-14</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Kainuu</cap:areaDesc><cap:geocode><cap:valueName>ISO 3166-2</cap:valueName><cap:value>FI-05</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Keminmaa</cap:areaDesc><cap:geocode><cap:valueName>FI-kuntanumero</cap:valueName><cap:value>241</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Sodankylä</cap:areaDesc><cap:geocode><cap:valueName>FI-kuntanumero</cap:valueName><cap:value>758</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Rovaniemi</cap:areaDesc><cap:geocode><cap:valueName>FI-kuntanumero</cap:valueName><cap:value>698</cap:value></cap:geocode></cap:area>
+ </cap:info>
+</cap:alert></content></entry>
+<entry><content type="text/xml"><cap:alert>
+ <cap:identifier>urn:oid:2.49.0.1.246.0.0.2026.30966780.37715386316022177830216721120555431305</cap:identifier>
+ <cap:status>Actual</cap:status>
+ <cap:msgType>Update</cap:msgType>
+ <cap:scope>Public</cap:scope>
+ <cap:info>
+  <cap:language>en-GB</cap:language>
+  <cap:event>Wind warning for sea areas</cap:event>
+  <cap:severity>Moderate</cap:severity>
+  <cap:onset>2026-12-27T00:00:00+02:00</cap:onset>
+  <cap:expires>2026-12-28T08:00:00+02:00</cap:expires>
+  <cap:area><cap:areaDesc>Western Gulf of Finland</cap:areaDesc><cap:geocode><cap:valueName>METAREA</cap:valueName><cap:value>B5W</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Eastern Gulf of Finland</cap:areaDesc><cap:geocode><cap:valueName>METAREA</cap:valueName><cap:value>B5E</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Eastern part of Northern Baltic</cap:areaDesc><cap:geocode><cap:valueName>METAREA</cap:valueName><cap:value>B7E</cap:value></cap:geocode></cap:area>
+  <cap:area><cap:areaDesc>Western part of Northern Baltic</cap:areaDesc><cap:geocode><cap:valueName>METAREA</cap:valueName><cap:value>B7W</cap:value></cap:geocode></cap:area>
+ </cap:info>
+</cap:alert></content></entry>
+<entry><content type="text/xml"><cap:alert>
+ <cap:identifier>urn:oid:2.49.0.1.246.0.0.2026.10496109.53436908022791253904717106926000533589</cap:identifier>
+ <cap:status>Actual</cap:status>
+ <cap:msgType>Alert</cap:msgType>
+ <cap:scope>Public</cap:scope>
+ <cap:info>
+  <cap:language>en-GB</cap:language>
+  <cap:event>Wind warning for sea areas</cap:event>
+  <cap:severity>Moderate</cap:severity>
+  <cap:onset>2026-05-05T10:00:00+03:00</cap:onset>
+  <cap:expires>2026-05-05T21:00:00+03:00</cap:expires>
+  <cap:area><cap:areaDesc>Northern Lake Saimaa</cap:areaDesc></cap:area>
+  <cap:area><cap:areaDesc>Southern Lake Saimaa</cap:areaDesc></cap:area>
+ </cap:info>
+</cap:alert></content></entry>
+</feed>

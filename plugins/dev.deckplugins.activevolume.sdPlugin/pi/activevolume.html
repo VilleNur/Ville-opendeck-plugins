@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="pi.css" />
+</head>
+<body>
+	<div class="row">
+		<label for="step">Step per notch</label>
+		<div class="inline"><input type="range" id="step" min="1" max="10" step="1" /><span id="stepValue"></span></div>
+	</div>
+	<div class="row">
+		<label for="fallback">No audio in focused app</label>
+		<select id="fallback">
+			<option value="previous">Keep controlling the last app with sound</option>
+			<option value="none">Do nothing</option>
+		</select>
+	</div>
+	<div class="row">
+		<label for="allowBoost">Allow above 100%</label>
+		<div class="inline"><input type="checkbox" id="allowBoost" /><span class="muted">up to 150%</span></div>
+	</div>
+	<div class="box" id="status">
+		<div class="inline" style="justify-content: space-between"><b>Live status</b><button id="refresh">Refresh</button></div>
+		<div id="statusText" class="muted">Waiting for plugin…</div>
+	</div>
+	<p class="muted"><b>Dial:</b> turn: volume · press: choose an app · hold (½ s): mute.<br /><b>While choosing:</b> turn to scroll · press: control that app until the dial is idle for 5 s · hold: lock onto it · the first entry, Follow focus, unlocks · after 5 s without turning nothing changes.<br /><b>Strip:</b> tap: mute / unmute · long-touch: reset to 100%.<br /><b>As a key:</b> press: mute · hold: lock / unlock.<br />Uses a KWin script to see the focused window (works on Wayland).</p>
+<div class="box"><b>Choosing an app</b><div class="row"><label for="pickFrom">Choose from</label><select data-option id="pickFrom"><option value="recent">Recent apps with sound</option><option value="favorites">Favourite apps</option></select></div><div class="row"><label for="recentCount">Recent apps</label><select data-option id="recentCount"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></div><p>Recent apps are the ones you most recently switched to that are playing sound or open in the mixer, newest first.</p></div>
+<div class="box"><b>Favourite apps</b><p>Comma-separated audio names or executables, used when Choose from is set to Favourite apps.</p><input data-option id="favorites" type="text" placeholder="Brave, Discord, Spotify"/><select id="playing"><option value="">Add a playing app…</option></select></div><details class="box"><summary>Appearance</summary><div class="row"><label for="accent">Key frame / dial title</label><select data-option id="accent"><option value="">Original</option><option value="#6bdcca">Mint</option><option value="#60bfff">Sky</option><option value="#c2a2ff">Lilac</option><option value="#ffbf56">Amber</option><option value="#f4f7ff">White</option></select></div><div class="row"><label for="font">Key text</label><select data-option id="font"><option value="">Original</option><option value="sans">Noto Sans</option><option value="mono">Noto Sans Mono</option></select></div></details>
+<script>
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+	actionInfo = JSON.parse(actionInfo);
+	const context = actionInfo.context;
+	const action = actionInfo.action;
+	let settings = actionInfo.payload.settings || {};
+	const ws = new WebSocket("ws://localhost:" + port);
+ for(const el of document.querySelectorAll("[data-option]")){
+   const k=el.id, flag=el.type==="checkbox";
+   if(flag) el.checked=settings[k]??el.checked; else el.value=settings[k]??el.value;
+   el.addEventListener("change",()=>{
+     settings[k]=flag?el.checked:el.value;
+     ws.send(JSON.stringify({event:"setSettings",context,payload:settings}));
+   });
+ }
+ document.getElementById("playing")?.addEventListener("change",e=>{
+   const field=document.getElementById("favorites");
+   field.value=[...new Set([...field.value.split(","),e.target.value].map(s=>s.trim()).filter(Boolean))].join(", ");
+   field.dispatchEvent(new Event("change"));e.target.value="";
+ });
+	const $ = (id) => document.getElementById(id);
+	ws.onopen = () => {
+		ws.send(JSON.stringify({ event: registerEvent, uuid }));
+		ws.send(JSON.stringify({ event: "sendToPlugin", action, context, payload: { request: "status" } }));
+	};
+	const save = () => {
+		settings = { ...settings, step: Number($("step").value), fallback: $("fallback").value, allowBoost: $("allowBoost").checked };
+		$("stepValue").textContent = settings.step + "%";
+		ws.send(JSON.stringify({ event: "setSettings", context, payload: settings }));
+	};
+	$("step").value = settings.step ?? 2;
+	$("stepValue").textContent = $("step").value + "%";
+	$("fallback").value = settings.fallback ?? "previous";
+	$("allowBoost").checked = settings.allowBoost ?? false;
+	$("step").addEventListener("input", save);
+	$("fallback").addEventListener("change", save);
+	$("allowBoost").addEventListener("change", save);
+	$("refresh").addEventListener("click", () =>
+		ws.send(JSON.stringify({ event: "sendToPlugin", action, context, payload: { request: "status" } })));
+	ws.onmessage = (msg) => {
+		const data = JSON.parse(msg.data);
+		if (data.event !== "sendToPropertyInspector") return;
+		const p = data.payload || {};
+		if (p.status === undefined) return;
+		$("playing").replaceChildren(new Option("Add a playing app…",""), ...[...new Set(p.apps||[])].filter(x=>x && !x.includes(",")).map(x=>new Option(x,x)));
+  const streams = (p.streams || []).map((s) => "<li>" + esc(s) + "</li>").join("") || "<li>none playing</li>";
+		$("statusText").innerHTML =
+			esc(p.status) + "<br><b>Focused:</b> " + esc(p.focused) + "<br><b>Controlling:</b> " + esc(p.controlling) +
+			"<br><b>Audio streams:</b><ul>" + streams + "</ul>";
+	};
+}
+</script>
+</body>
+</html>

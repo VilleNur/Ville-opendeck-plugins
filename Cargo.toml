@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["dashboard", "sdk", "activevolume", "weather", "bosstimer", "timer", "sysmon", "tools/fakedeck"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+serde_json = "1"
+base64 = "0.22"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+codegen-units = 4

@@ -1,0 +1,90 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/layout.json",
+	"id": "dev.deckplugins.activevolume",
+	"items": [
+		{
+			"key": "icon",
+			"type": "pixmap",
+			"rect": [
+				8,
+				24,
+				52,
+				52
+			]
+		},
+		{
+			"key": "title",
+			"type": "text",
+			"rect": [
+				68,
+				6,
+				108,
+				24
+			],
+			"font": {
+				"size": 17,
+				"weight": 600
+			},
+			"alignment": "left",
+			"color": "#e0e0e0",
+			"text-overflow": "ellipsis"
+		},
+		{
+			"key": "value",
+			"type": "text",
+			"rect": [
+				68,
+				32,
+				126,
+				32
+			],
+			"font": {
+				"size": 26,
+				"weight": 700
+			},
+			"alignment": "left"
+		},
+		{
+			"key": "indicator",
+			"type": "bar",
+			"rect": [
+				68,
+				68,
+				122,
+				10
+			],
+			"value": 0,
+			"subtype": 0,
+			"border_w": 0,
+			"bar_bg_c": "#333333",
+			"bar_fill_c": "#4fc3f7"
+		},
+		{
+			"key": "hint",
+			"type": "text",
+			"rect": [
+				68,
+				81,
+				126,
+				16
+			],
+			"font": {
+				"size": 11,
+				"weight": 400
+			},
+			"alignment": "left",
+			"color": "#8a8a8a"
+		},
+		{
+			"key": "lock",
+			"type": "pixmap",
+			"rect": [
+				180,
+				8,
+				14,
+				18
+			],
+			"enabled": false
+		}
+	]
+}

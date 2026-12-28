@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="pi.css" />
+<link rel="stylesheet" href="weather.css" />
+</head>
+<body>
+	<div class="row"><label for="search">Place</label><div class="inline"><input type="text" id="search" maxlength="100" placeholder="Search a town, anywhere…" /><button type="button" id="go">Search</button></div></div>
+	<div id="results" class="results" aria-live="polite"></div>
+	<div class="row"><label>Weather for</label><div id="current"></div></div>
+	<div class="row"><label for="place">Name shown</label><input type="text" id="place" maxlength="30" placeholder="None" /></div>
+	<p class="muted" id="nameHint">The views you have ticked don't show the name. <i>Now</i> can: choose <i>Place name</i> for one of its lines.</p>
+	<details><summary>Exact position</summary>
+		<div class="row"><label for="lat">Lat / lon</label><div class="inline"><input type="text" id="lat" aria-label="Latitude" /><input type="text" id="lon" aria-label="Longitude" /></div></div>
+	</details>
+
+	<h2 data-on="key">Views</h2>
+	<div data-on="key">
+		<div id="views"></div>
+		<p class="muted">The key shows the ticked views from the top down.</p>
+		<div class="row" data-view-of="aheadA"><label for="aheadA1">Coming 1</label><div class="inline columns" data-page="aheadA" data-normal="now 1h tomorrow"></div></div>
+		<div class="row" data-view-of="aheadB"><label for="aheadB1">Coming 2</label><div class="inline columns" data-page="aheadB" data-normal="tomorrow day2 day3"></div></div>
+		<p class="muted" data-view-of="aheadA aheadB">Up to three columns. Fewer are larger.</p>
+		<div class="row" id="soonRow"><label for="soonHours">Next change</label><select data-option id="soonHours" data-default="12"><option value="6">Within 6 hours</option><option value="12">Within 12 hours</option><option value="24">Within 24 hours</option></select></div>
+		<div class="row" id="dayRow"><label for="dayColor">Colour of days</label><select data-option id="dayColor" data-default="lilac"><option value="lilac">Lilac</option><option value="amber">Amber</option><option value="mint">Mint</option><option value="none">Same as hours</option></select></div>
+		<div class="row" data-view-of="current"><label for="line1">Now: middle</label><select data-option id="line1" data-default="feelshum"><option value="feelshum">Feels like and humidity</option><option value="feels">Feels like</option><option value="wind">Wind and gusts</option><option value="words">Weather in words</option><option value="range">Today's high and low</option><option value="humidity">Humidity</option><option value="place">Place name</option><option value="none">Nothing</option></select></div>
+		<div class="row" data-view-of="current"><label for="line2">Now: bottom</label><select data-option id="line2" data-default="wind"></select></div>
+		<p class="muted" data-view-of="current">Rain, snow or a forecast risk takes the bottom line when one is coming.</p>
+		<div class="row" data-view-of="rainwind"><label for="rainSpan">Rain bars</label><select data-option id="rainSpan" data-default="2"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option></select></div>
+		<div class="row"><label for="rotation">Next view</label><select data-option id="rotation" data-default="0"><option value="0">When pressed</option><option value="5">Every 5 seconds</option><option value="10">Every 10 seconds</option><option value="20">Every 20 seconds</option><option value="60">Every minute</option></select></div>
+		<div class="row" id="backRow"><label for="back">Back to first</label><select data-option id="back" data-default="0"><option value="0">Never</option><option value="15">After 15 seconds</option><option value="30">After 30 seconds</option><option value="60">After a minute</option><option value="300">After 5 minutes</option></select></div>
+		<div class="row"><label for="hold">Hold the key</label><select data-option id="hold" data-default="refresh"><option value="refresh">Refresh</option><option value="forecast">Open the forecast (yr.no)</option><option value="warnings">Open the official warnings</option><option value="none">Do nothing</option></select></div>
+	</div>
+
+	<h2 data-on="dial">Dial</h2>
+	<div data-on="dial">
+		<div class="row"><label for="dialHours">Turn through</label><select data-option id="dialHours" data-default="24"><option value="12">12 hours</option><option value="24">24 hours</option><option value="48">48 hours</option></select></div>
+		<div class="row"><label for="dialDays">Then</label><select data-option id="dialDays" data-default="6"><option value="0">No days</option><option value="3">3 days</option><option value="6">6 days</option></select></div>
+		<div class="row"><label for="dialBack">Back to now</label><select id="dialBack"><option value="0">Only when pressed</option><option value="15">After 15 seconds</option><option value="30">After 30 seconds</option><option value="60">After a minute</option></select></div>
+		<div class="row"><label for="dialHold">Hold the strip</label><select id="dialHold"><option value="refresh">Refresh</option><option value="forecast">Open the forecast (yr.no)</option><option value="warnings">Open the official warnings</option><option value="none">Do nothing</option></select></div>
+		<p class="muted">Press the dial or tap the strip for now. Press again to refresh.</p>
+	</div>
+
+	<h2>Rain and snow soon</h2>
+	<div class="row"><label for="rainFrom">Counts from</label><select data-option id="rainFrom" data-default="0.4"><option value="0.1">Drizzle · 0.1 mm/h</option><option value="0.4">Light rain · 0.4 mm/h</option><option value="1">Proper rain · 1 mm/h</option></select></div>
+	<label class="inline" data-view-of="current"><input data-option type="checkbox" id="rainLine" data-default="on" /> <span>Say on <i>Now</i> when it starts or stops</span></label>
+	<label class="inline"><input data-option type="checkbox" id="radar" data-default="on" /> <span>Use the weather radar in the Nordic countries. It also corrects whether it rains right now</span></label>
+
+	<h2>Official warnings</h2>
+	<p class="muted">Issued by the country's weather service for a whole region, in Finland by FMI. The <b>Weather Warnings</b> key shows them all.</p>
+	<label class="inline"><input data-option type="checkbox" id="official" /> <span id="officialText"></span></label>
+	<div id="officialBox" class="box">
+		<div class="row"><label for="severity">Lowest level</label><select data-option id="severity"><option value="yellow">Yellow and higher</option><option value="orange">Orange and red</option><option value="red">Red only</option></select></div>
+		<div class="row"><label for="hours">Warnings ahead</label><select data-option id="hours" data-default="24"><option value="0">Active now</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="48">48 hours</option><option value="120">5 days</option></select></div>
+		<p class="muted">Finland, most of Europe, the USA and Canada.</p>
+		<details><summary>Current warnings</summary><div id="warnings"><p class="muted">Loading…</p></div></details>
+	</div>
+
+	<h2>Forecast risks</h2>
+	<p class="muted">Early hints for your own town: this plugin compares the Open-Meteo forecast with limits you choose. Not official. If official warnings are on too, <b>!!</b> means that both warn about the same thing.</p>
+	<label class="inline"><input data-option type="checkbox" id="risk" /> <span id="riskText"></span></label>
+	<div id="riskRules" class="box"></div>
+
+	<h2>Units and language</h2>
+	<div class="row"><label for="tempUnit">Temperature</label><select data-option id="tempUnit"><option value="celsius">°C</option><option value="fahrenheit">°F</option></select></div>
+	<label class="inline"><input data-option type="checkbox" id="decimals" /> <span>With a decimal: −1.7° instead of −2°</span></label>
+	<div class="row"><label for="windUnit">Wind</label><select data-option id="windUnit"><option value="ms">m/s</option><option value="kmh">km/h</option><option value="mph">mph</option><option value="kn">knots</option></select></div>
+	<div class="row"><label for="lang">Language</label><select data-option id="lang"><option value="en">English</option><option value="fi">Suomi</option></select></div>
+
+	<h2>Other</h2>
+	<div class="row"><label for="refresh">Refresh</label><select data-option id="refresh" data-default="10"><option value="10">Every 10 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select></div>
+	<div id="look"></div>
+	<details class="box"><summary>Sources</summary>
+		<ul>
+			<li><b>Forecast:</b> <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+			<li><b>Weather radar:</b> <a href="https://www.met.no/en">MET Norway</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+			<li><b>Town search:</b> Open-Meteo, with places from <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+			<li><b>Official warnings:</b> listed in the Weather Warnings key's settings</li>
+		</ul>
+		<p class="muted">The plugin rounds and combines the data. The times on the key are those of the place; in <b>Current warnings</b> they are this computer's.</p>
+	</details>
+<script src="common.js"></script>
+<script>
+const VIEWS = { current: "Now", aheadA: "Coming weather 1", aheadB: "Coming weather 2", rainwind: "Rain and wind", sun: "Daylight", simple: "Simple: icon and temperature" };
+const FIRST = ["current", "aheadA", "aheadB", "rainwind"]; // those of a new key
+// What a column can show, and what the list of views calls it. Read by weather/src/ahead.rs.
+const COLUMNS = {
+	now: ["Now", "now"], change: ["Next change", "next change"],
+	"1h": ["In 1 hour", "1 h"], "2h": ["In 2 hours", "2 h"], "3h": ["In 3 hours", "3 h"], "6h": ["In 6 hours", "6 h"], "9h": ["In 9 hours", "9 h"], "12h": ["In 12 hours", "12 h"],
+	today: ["Today", "today"], tomorrow: ["Tomorrow", "tomorrow"], day2: ["In 2 days", "2 days"], day3: ["In 3 days", "3 days"], day4: ["In 4 days", "4 days"], day5: ["In 5 days", "5 days"], day6: ["In 6 days", "6 days"],
+};
+const SHORT = Object.fromEntries(Object.entries(COLUMNS).map(([k, v]) => [k, v[1]]));
+for (const box of document.querySelectorAll(".columns")) {
+	box.dataset.normal.split(" ").forEach((normal, i) => {
+		const c = document.createElement("select");
+		c.id = box.dataset.page + (i + 1);
+		c.dataset.option = "";
+		c.dataset.default = normal;
+		c.setAttribute("aria-label", "Column " + (i + 1));
+		for (const [k, v] of Object.entries(COLUMNS)) c.add(new Option(v[0], k));
+		if (i) c.add(new Option("Nothing", "none")); // one is the least
+		box.appendChild(c);
+	});
+}
+for (const o of $("line1").options) $("line2").add(o.cloneNode(true)); // both lines have the same choices
+function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+	let order; // of all views, the unticked ones too
+	const chosen = (s) => (s.views ?? FIRST).filter((v) => VIEWS[v]);
+	const page = openPage(port, uuid, registerEvent, actionInfo, (s, page) => {
+		$("current").textContent = s.lat != null && s.lon != null
+			? (s.place || "Unnamed place") + " (" + Number(s.lat).toFixed(3) + ", " + Number(s.lon).toFixed(3) + ")"
+			: "Not chosen yet. Search for a town above.";
+		$("lat").value = s.lat ?? ""; $("lon").value = s.lon ?? ""; $("place").value = s.place ?? "";
+		$("backRow").hidden = (s.rotation ?? "0") !== "0";
+		$("dialBack").value = s.back ?? "30";
+		$("dialHold").value = s.hold ?? "refresh";
+		$("riskRules").hidden = !$("risk").checked;
+		$("riskText").textContent = page.dial ? "Name the first risk in orange" : "Turn the key red when there is a risk";
+		$("officialText").textContent = page.dial ? "Name the worst one on the bottom line" : "Mark the key's top edge in the warning's colour";
+		$("officialBox").hidden = !$("official").checked;
+
+		const on = chosen(s);
+		// Only the settings of the views that are shown.
+		for (const el of document.querySelectorAll("[data-view-of]")) el.hidden = !page.dial && !el.dataset.viewOf.split(" ").some((v) => on.includes(v));
+		$("nameHint").hidden = page.dial || on.includes("current") && ["line1", "line2"].some((l) => $(l).value === "place");
+		const columns = (v) => [...document.querySelectorAll(`[data-page=${v}] select`)].map((c) => c.value).filter((c) => c !== "none");
+		const shown = on.filter((v) => v.startsWith("ahead")).flatMap(columns);
+		$("soonRow").hidden = !shown.includes("change");
+		$("dayRow").hidden = !shown.some((c) => /day|tomorrow/.test(c));
+		// Views keep their places while they are ticked on and off.
+		if (!order || on.join() !== order.filter((v) => on.includes(v)).join()) order = [...on, ...Object.keys(VIEWS).filter((v) => !on.includes(v))];
+		$("views").textContent = "";
+		order.forEach((v, i) => {
+			const row = document.createElement("div");
+			row.className = "view";
+			row.innerHTML = '<label class="inline"><input type="checkbox" /> <span></span></label><button type="button">↑</button><button type="button">↓</button>';
+			const [box, up, down] = [row.querySelector("input"), ...row.querySelectorAll("button")];
+			// Two pages of the same need more than a number.
+			row.querySelector("span").textContent = VIEWS[v] + (v.startsWith("ahead") ? ": " + columns(v).map((c) => SHORT[c]).join(", ") : "");
+			box.checked = on.includes(v);
+			box.dataset.view = v;
+			const save = () => { page.settings.views = order.filter((x) => (x === v ? box.checked : on.includes(x))); page.change(); };
+			box.addEventListener("change", save);
+			const move = (button, name, to) => {
+				button.title = "Move " + name;
+				button.setAttribute("aria-label", "Move " + VIEWS[v] + " " + name);
+				button.disabled = to < 0 || to >= order.length;
+				button.addEventListener("click", () => {
+					order.splice(i, 1); order.splice(to, 0, v); save();
+					const again = $("views").children[to].querySelectorAll("button"), same = again[name === "up" ? 0 : 1];
+					(same.disabled ? again[name === "up" ? 1 : 0] : same).focus();
+				});
+			};
+			move(up, "up", i - 1); move(down, "down", i + 1);
+			$("views").appendChild(row);
+		});
+	});
+	// The dial has other defaults and words for these two.
+	$("dialBack").addEventListener("change", () => { page.settings.back = $("dialBack").value; page.change(); });
+	$("dialHold").addEventListener("change", () => { page.settings.hold = $("dialHold").value; page.change(); });
+	$("place").addEventListener("change", () => { page.settings.place = $("place").value.trim(); page.change(); });
+	const setCoords = () => {
+		const lat = parseFloat($("lat").value.replace(",", ".")), lon = parseFloat($("lon").value.replace(",", "."));
+		if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return;
+		const s = page.settings;
+		s.lat = lat; s.lon = lon;
+		delete s.country; delete s.region; // those of the old place
+		s.place ??= "";
+		page.change();
+	};
+	$("lat").addEventListener("change", setCoords);
+	$("lon").addEventListener("change", setCoords);
+	page.search("search", "go", "results", (c) => {
+		// A place outside Finland has no region.
+		Object.assign(page.settings, { lat: c.lat, lon: c.lon, place: c.name, country: c.country, region: c.region });
+	});
+}
+</script>
+</body>
+</html>

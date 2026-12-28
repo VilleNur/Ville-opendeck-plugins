@@ -1,0 +1,13 @@
+[package]
+name = "sysmon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "opendeck-sysmon"
+path = "src/main.rs"
+
+[dependencies]
+deck-sdk = { path = "../sdk" }
+serde_json.workspace = true

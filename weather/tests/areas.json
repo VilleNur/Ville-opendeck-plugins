@@ -1,0 +1,382 @@
+{
+"type": "FeatureCollection",
+"crs": {
+"type": "name",
+"properties": {
+"name": "CRS84"
+}
+},
+"features": [
+{
+"type": "Feature",
+"properties": {
+"code": "FR030",
+"country": "FR",
+"name": "Vaucluse",
+"type": "EMMA_ID"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+4.5,
+43.6
+],
+[
+5.0,
+43.601
+],
+[
+5.5,
+43.6
+],
+[
+5.5,
+44.3
+],
+[
+4.5,
+44.3
+],
+[
+4.5,
+43.6
+]
+],
+[
+[
+4.9,
+43.9
+],
+[
+4.95,
+43.9
+],
+[
+4.95,
+43.95
+],
+[
+4.9,
+43.95
+],
+[
+4.9,
+43.9
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"code": "FR031",
+"country": "FR",
+"name": "Next | to\nit",
+"type": "EMMA_ID"
+},
+"geometry": {
+"type": "MultiPolygon",
+"coordinates": [
+[
+[
+[
+5.5,
+43.6
+],
+[
+6.5,
+43.6
+],
+[
+6.5,
+44.3
+],
+[
+5.5,
+44.3
+],
+[
+5.5,
+43.6
+]
+]
+],
+[
+[
+[
+7,
+43.6
+],
+[
+7.2,
+43.6
+],
+[
+7.2,
+43.7
+],
+[
+7,
+43.7
+],
+[
+7,
+43.6
+]
+]
+],
+[
+[
+[
+7.5,
+43.6
+],
+[
+7.501,
+43.6
+],
+[
+7.501,
+43.601
+],
+[
+7.5,
+43.601
+],
+[
+7.5,
+43.6
+]
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"code": "FR069",
+"country": "FR",
+"name": "Rhône",
+"type": "EMMA_ID"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+4.3,
+45.5
+],
+[
+5.1,
+45.5
+],
+[
+5.1,
+46.3
+],
+[
+4.3,
+46.3
+],
+[
+4.3,
+45.5
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"code": "AT804",
+"country": "AT",
+"name": "Feldkirch",
+"type": "EMMA_ID"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+9.5,
+47.1
+],
+[
+9.8,
+47.1
+],
+[
+9.8,
+47.4
+],
+[
+9.5,
+47.4
+],
+[
+9.5,
+47.1
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"code": "FI032",
+"country": "FI",
+"name": "Varsinais-Suomi",
+"type": "EMMA_ID"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+21,
+59.8
+],
+[
+24,
+59.8
+],
+[
+24,
+61
+],
+[
+21,
+61
+],
+[
+21,
+59.8
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"code": "FI801",
+"country": "FI",
+"name": "A sea",
+"type": "EMMA_ID"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+19,
+59
+],
+[
+21,
+59
+],
+[
+21,
+60
+],
+[
+19,
+60
+],
+[
+19,
+59
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"code": "DE001",
+"country": "DE",
+"name": "Germany has DWD",
+"type": "EMMA_ID"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+8,
+50
+],
+[
+9,
+50
+],
+[
+9,
+51
+],
+[
+8,
+51
+],
+[
+8,
+50
+]
+]
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"code": null
+},
+"geometry": null
+},
+{
+"type": "Feature",
+"properties": {
+"code": "FR|99",
+"country": "FR",
+"name": "Bad code",
+"type": "EMMA_ID"
+},
+"geometry": {
+"type": "Polygon",
+"coordinates": [
+[
+[
+1,
+1
+],
+[
+2,
+1
+],
+[
+2,
+2
+],
+[
+1,
+2
+],
+[
+1,
+1
+]
+]
+]
+}
+}
+]
+}

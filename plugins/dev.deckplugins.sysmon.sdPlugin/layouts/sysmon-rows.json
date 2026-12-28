@@ -1,0 +1,161 @@
+{
+ "$schema": "https://schemas.elgato.com/streamdeck/plugins/layout.json",
+ "id": "dev.deckplugins.sysmon.rows",
+ "items": [
+  {
+   "key": "bars",
+   "type": "pixmap",
+   "rect": [
+    0,
+    0,
+    200,
+    100
+   ],
+   "zOrder": 0
+  },
+  {
+   "key": "l0",
+   "type": "text",
+   "rect": [
+    8,
+    2,
+    96,
+    20
+   ],
+   "font": {
+    "size": 15,
+    "weight": 700
+   },
+   "alignment": "left",
+   "color": "#c5d0d8",
+   "text-overflow": "ellipsis",
+   "zOrder": 1
+  },
+  {
+   "key": "r0",
+   "type": "text",
+   "rect": [
+    104,
+    2,
+    90,
+    20
+   ],
+   "font": {
+    "size": 15,
+    "weight": 700
+   },
+   "alignment": "right",
+   "color": "#eef2f5",
+   "text-overflow": "ellipsis",
+   "zOrder": 1
+  },
+  {
+   "key": "l1",
+   "type": "text",
+   "rect": [
+    8,
+    26,
+    96,
+    20
+   ],
+   "font": {
+    "size": 15,
+    "weight": 700
+   },
+   "alignment": "left",
+   "color": "#c5d0d8",
+   "text-overflow": "ellipsis",
+   "zOrder": 1
+  },
+  {
+   "key": "r1",
+   "type": "text",
+   "rect": [
+    104,
+    26,
+    90,
+    20
+   ],
+   "font": {
+    "size": 15,
+    "weight": 700
+   },
+   "alignment": "right",
+   "color": "#eef2f5",
+   "text-overflow": "ellipsis",
+   "zOrder": 1
+  },
+  {
+   "key": "l2",
+   "type": "text",
+   "rect": [
+    8,
+    51,
+    96,
+    20
+   ],
+   "font": {
+    "size": 15,
+    "weight": 700
+   },
+   "alignment": "left",
+   "color": "#c5d0d8",
+   "text-overflow": "ellipsis",
+   "zOrder": 1
+  },
+  {
+   "key": "r2",
+   "type": "text",
+   "rect": [
+    104,
+    51,
+    90,
+    20
+   ],
+   "font": {
+    "size": 15,
+    "weight": 700
+   },
+   "alignment": "right",
+   "color": "#eef2f5",
+   "text-overflow": "ellipsis",
+   "zOrder": 1
+  },
+  {
+   "key": "l3",
+   "type": "text",
+   "rect": [
+    8,
+    76,
+    96,
+    20
+   ],
+   "font": {
+    "size": 15,
+    "weight": 700
+   },
+   "alignment": "left",
+   "color": "#c5d0d8",
+   "text-overflow": "ellipsis",
+   "zOrder": 1
+  },
+  {
+   "key": "r3",
+   "type": "text",
+   "rect": [
+    104,
+    76,
+    90,
+    20
+   ],
+   "font": {
+    "size": 15,
+    "weight": 700
+   },
+   "alignment": "right",
+   "color": "#eef2f5",
+   "text-overflow": "ellipsis",
+   "zOrder": 1
+  }
+ ]
+}

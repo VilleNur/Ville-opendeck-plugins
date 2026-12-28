@@ -1,0 +1,15 @@
+[package]
+name = "fakedeck"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Test harness: plays OpenDeck's side of the plugin protocol and renders the results."
+
+[dependencies]
+serde_json.workspace = true
+base64.workspace = true
+tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
+streamdeck-strip-render = { git = "https://github.com/FrostyCoolSlug/streamdeck-strip-render", rev = "23fa1399" }
+resvg = { version = "0.47", default-features = false, features = ["text", "system-fonts", "raster-images"] }
+image = { version = "0.25", default-features = false, features = ["png"] }

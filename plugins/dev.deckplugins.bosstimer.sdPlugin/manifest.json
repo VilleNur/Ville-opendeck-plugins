@@ -1,0 +1,42 @@
+{
+	"Name": "Hourly Boss Timer",
+	"Description": "Made for the hourly boss in The First Descendant: a clock key that lights up around the spawn, bright yellow a few minutes before, stepping to red each minute, with a countdown and the time left to join.",
+	"Author": "Ville",
+	"Version": "1.3.4",
+	"CodePaths": {
+		"x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-bosstimer"
+	},
+	"CodePathLin": "x86_64-unknown-linux-gnu/bin/opendeck-bosstimer",
+	"Icon": "icons/plugin",
+	"CategoryIcon": "icons/plugin",
+	"Category": "Hourly Boss Timer",
+	"SDKVersion": 2,
+	"OS": [
+		{
+			"Platform": "linux"
+		}
+	],
+	"Software": {
+		"MinimumVersion": "6.0"
+	},
+	"Actions": [
+		{
+			"Name": "Hourly Boss Timer",
+			"UUID": "dev.deckplugins.bosstimer.clock",
+			"Icon": "icons/plugin",
+			"Tooltip": "Clock that lights up before the hourly boss spawn. Press to switch between the clock and minutes until the spawn (configurable). Hold to launch The First Descendant, or switch to it if it is already running (configurable).",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "icons/plugin",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			],
+			"PropertyInspectorPath": "pi/bosstimer.html"
+		}
+	]
+}

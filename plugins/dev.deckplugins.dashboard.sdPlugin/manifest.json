@@ -1,0 +1,42 @@
+{
+  "Name": "Message & Update Alerts",
+  "Description": "Desktop notification counters and Cachy-Update status.",
+  "Author": "Ville",
+  "Version": "1.2.0",
+  "CodePaths": {
+    "x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-dashboard"
+  },
+  "CodePathLin": "x86_64-unknown-linux-gnu/bin/opendeck-dashboard",
+  "Icon": "icons/plugin",
+  "CategoryIcon": "icons/plugin",
+  "Category": "Message & Update Alerts",
+  "SDKVersion": 2,
+  "OS": [
+    {
+      "Platform": "linux"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "6.0"
+  },
+  "Actions": [
+    {
+      "Name": "Message & Update Alerts",
+      "UUID": "dev.deckplugins.dashboard.alerts",
+      "Icon": "icons/alerts",
+      "Tooltip": "WhatsApp, Telegram, MailCraft and update alerts. Tap to show the latest app. Hold to clear alert counts.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "icons/alerts",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ],
+      "PropertyInspectorPath": "pi/alerts.html"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="pi.css" />
+<link rel="stylesheet" href="weather.css" />
+</head>
+<body>
+	<div class="row">
+		<label for="search">Place</label>
+		<div class="inline"><input type="text" id="search" maxlength="100" placeholder="Search a town, anywhere…" /><button type="button" id="go">Search</button></div>
+	</div>
+	<div id="results" class="results" aria-live="polite"></div>
+	<div class="row">
+		<label>Warnings for</label>
+		<div id="current"></div>
+	</div>
+	<div class="row">
+		<label for="region">Or an area</label>
+		<select id="region"><option value="">Choose in Finland…</option><option value="all">All of Finland · with sea areas</option><option value="FI-01">Ahvenanmaa · Åland</option><option value="FI-02">Etelä-Karjala · Lappeenranta</option><option value="FI-03">Etelä-Pohjanmaa · Seinäjoki</option><option value="FI-04">Etelä-Savo · Mikkeli</option><option value="FI-05">Kainuu · Kajaani</option><option value="FI-06">Kanta-Häme · Hämeenlinna</option><option value="FI-07">Keski-Pohjanmaa · Kokkola</option><option value="FI-08">Keski-Suomi · Jyväskylä</option><option value="FI-09">Kymenlaakso · Kouvola</option><option value="FI-10">Lappi · Rovaniemi</option><option value="FI-11">Pirkanmaa · Tampere</option><option value="FI-12">Pohjanmaa · Vaasa</option><option value="FI-13">Pohjois-Karjala · Joensuu</option><option value="FI-14">Pohjois-Pohjanmaa · Oulu</option><option value="FI-15">Pohjois-Savo · Kuopio</option><option value="FI-16">Päijät-Häme · Lahti</option><option value="FI-17">Satakunta · Pori</option><option value="FI-18">Uusimaa · Helsinki</option><option value="FI-19">Varsinais-Suomi · Turku</option></select>
+	</div>
+
+	<h2>Current warnings</h2>
+	<div id="warnings"><p class="muted">Loading…</p></div>
+
+	<h2>Official warnings</h2>
+	<p class="muted">Issued by the country's weather service for a whole region. On the key they are yellow, orange or red, in Germany also violet. When there is nothing to warn about, the key says whose it is, in Finland <b>FMI</b>.</p>
+	<div class="row"><label for="severity">Lowest level</label><select data-option id="severity"><option value="yellow">Yellow and higher</option><option value="orange">Orange and red</option><option value="red">Red only</option></select></div>
+	<div class="row"><label for="hours">Warnings ahead</label><select data-option id="hours" data-default="24"><option value="0">Active now</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="48">48 hours</option><option value="120">5 days</option></select></div>
+
+	<h2>Key</h2>
+	<div class="row"><label for="layout">Layout</label><select data-option id="layout"><option value="priority">Worst above · others below</option><option value="sides">Official left · forecast right</option><option value="single">One at a time</option></select></div>
+	<div class="row"><label for="rotation">Next warning</label><select data-option id="rotation" data-default="0"><option value="0">When pressed</option><option value="5">Every 5 seconds</option><option value="10">Every 10 seconds</option><option value="20">Every 20 seconds</option><option value="60">Every minute</option></select></div>
+	<div class="row" id="backRow"><label for="back">Back to first</label><select data-option id="back" data-default="30"><option value="0">Never</option><option value="15">After 15 seconds</option><option value="30">After 30 seconds</option><option value="60">After a minute</option><option value="300">After 5 minutes</option></select></div>
+	<div class="row"><label for="hold">Hold the key</label><select data-option id="hold" data-default="open"><option value="open">Open the official page</option><option value="none">Do nothing</option></select></div>
+
+	<h2>Forecast risks</h2>
+	<p class="muted">Early hints for your own town: this plugin compares the Open-Meteo forecast with limits you choose. Not official. On the key they are light orange. When the weather service warns about the same thing at the same time, there is one brighter card marked <b>!!</b>: both agree, so take it more seriously.</p>
+	<label class="inline"><input data-option type="checkbox" id="model" /> <span>Also show risks from the forecast</span></label>
+	<div id="riskBox" class="box">
+		<div class="row"><label>Forecast for</label><div id="forecastFor"></div></div>
+		<div id="cityBox">
+			<div class="inline"><input type="text" id="city" maxlength="100" placeholder="Search a town…" aria-label="Forecast town" /><button type="button" id="findCity">Search</button></div>
+			<div id="choices" class="results" aria-live="polite"></div>
+		</div>
+		<div id="riskRules"></div>
+	</div>
+
+	<h2>Appearance</h2>
+	<div id="look"></div>
+	<details class="box"><summary>Sources</summary>
+		<ul>
+			<li><b>Finland:</b> <a href="https://en.ilmatieteenlaitos.fi/warnings">Finnish Meteorological Institute (FMI)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+			<li><b>Germany:</b> <a href="https://www.dwd.de/EN/">Deutscher Wetterdienst (DWD)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, through <a href="https://brightsky.dev/">Bright Sky</a></li>
+			<li><b>Norway:</b> <a href="https://www.met.no/en">MET Norway</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+			<li><b>USA:</b> <a href="https://www.weather.gov/">National Weather Service (NWS)</a>. The colours are this plugin's own</li>
+			<li><b>Canada:</b> Data Source: Environment and Climate Change Canada (ECCC), <a href="https://github.com/ECCC-MSC/open-data/blob/master/docs/licence/readme_en.md">licence</a></li>
+			<li><b>Other European countries and Israel:</b> <a href="https://meteoalarm.org/">EUMETNET – MeteoAlarm</a>, <a href="https://meteoalarm.org/en/live/page/terms-and-conditions">terms</a> equivalent to CC BY 4.0. Time delays between this plugin and the www.meteoalarm.org website are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org. For most of these countries the plugin downloads MeteoAlarm's map of warning areas once (31 MB), and again when there is a new one.</li>
+			<li><b>Forecast risks:</b> made by this plugin. <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Radar in the Nordic countries: <a href="https://www.met.no/en">MET Norway</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+			<li><b>Town search:</b> Open-Meteo, with places from <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+		</ul>
+		<p class="muted">Checked every 5 minutes. <b>Current warnings</b> above has the original text, source and time of issue of each. The key may shorten the names, and shows warnings of the same kind that follow each other as one. Times are in this computer's time zone. In a country without a source the key says <b>No source</b>; forecast risks still work there.</p>
+	</details>
+<script src="common.js"></script>
+<script>
+function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
+	const page = openPage(port, uuid, registerEvent, actionInfo, (s) => {
+		const area = s.area, region = area ? "" : s.region || "";
+		$("region").value = region;
+		const inFinland = $("region").selectedOptions[0].textContent;
+		$("current").textContent = area ? [area.place || "Your place", area.detail].filter(Boolean).join(" · ") : region ? inFinland : "Not chosen yet. Search for a town above.";
+		$("backRow").hidden = (s.rotation ?? "0") !== "0";
+		$("riskBox").hidden = !$("model").checked;
+		// All of Finland has no town of its own.
+		$("cityBox").hidden = region !== "all";
+		const c = region === "all" ? s.forecastCity : null;
+		$("forecastFor").textContent = area ? area.place || "The same place" : region && region !== "all" ? inFinland.split(" · ").pop() : c ? [c.name, c.detail].filter(Boolean).join(" · ") : "Not chosen yet";
+	});
+	$("region").addEventListener("change", () => {
+		if (!$("region").value) { page.show(); return; }
+		page.settings.region = $("region").value;
+		delete page.settings.area;
+		page.change();
+	});
+	// Two searches: the place, and a town for the forecast when that is all of Finland.
+	page.search("search", "go", "results", (c) => {
+		page.settings.area = { place: c.name, detail: c.detail, lat: c.lat, lon: c.lon, country: c.country, region: c.region };
+		delete page.settings.region;
+	});
+	page.search("city", "findCity", "choices", (c) => { page.settings.forecastCity = c; });
+}
+</script>
+</body>
+</html>

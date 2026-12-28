@@ -1,0 +1,111 @@
+{
+	"Name": "Volume",
+	"Description": "Dial and key volume controls: the app in the focused window (lockable), the default output and the microphone. Native Rust for KDE Plasma (Wayland) and PipeWire.",
+	"Author": "Ville",
+	"Version": "1.2.3",
+	"CodePaths": {
+		"x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-activevolume"
+	},
+	"CodePathLin": "x86_64-unknown-linux-gnu/bin/opendeck-activevolume",
+	"Icon": "icons/plugin",
+	"CategoryIcon": "icons/plugin",
+	"Category": "Volume",
+	"SDKVersion": 2,
+	"OS": [
+		{
+			"Platform": "linux"
+		}
+	],
+	"Software": {
+		"MinimumVersion": "6.0"
+	},
+	"Actions": [
+		{
+			"Name": "Focused App Volume",
+			"UUID": "dev.deckplugins.activevolume.dial",
+			"Icon": "icons/action",
+			"Tooltip": "Volume of the app in the focused window. Dial: turn for volume, press to choose a recent app, hold or tap the strip to mute. Key: press to mute, hold to lock.",
+			"Controllers": [
+				"Encoder",
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "icons/action",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			],
+			"Encoder": {
+				"layout": "layouts/activevolume.json",
+				"Icon": "icons/action",
+				"TriggerDescription": {
+					"Rotate": "Volume (or scroll apps)",
+					"Push": "Choose app (hold: mute)",
+					"Touch": "Mute / unmute",
+					"LongTouch": "Reset to 100%"
+				}
+			},
+			"PropertyInspectorPath": "pi/activevolume.html"
+		},
+		{
+			"Name": "System Output Volume",
+			"UUID": "dev.deckplugins.activevolume.output",
+			"Icon": "icons/output",
+			"Tooltip": "Default output device. Turn: volume, press: mute, hold or long-touch: switch output device",
+			"Controllers": [
+				"Encoder",
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "icons/output",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			],
+			"Encoder": {
+				"layout": "layouts/activevolume.json",
+				"Icon": "icons/output",
+				"TriggerDescription": {
+					"Rotate": "Output volume",
+					"Push": "Mute (hold: next device)",
+					"Touch": "Mute / unmute",
+					"LongTouch": "Switch to next device"
+				}
+			},
+			"PropertyInspectorPath": "pi/device.html"
+		},
+		{
+			"Name": "Microphone Volume",
+			"UUID": "dev.deckplugins.activevolume.input",
+			"Icon": "icons/input",
+			"Tooltip": "Default input device. Turn: mic level, press: mute mic, hold or long-touch: switch input device",
+			"Controllers": [
+				"Encoder",
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "icons/input",
+					"TitleAlignment": "bottom",
+					"FontSize": 12
+				}
+			],
+			"Encoder": {
+				"layout": "layouts/activevolume.json",
+				"Icon": "icons/input",
+				"TriggerDescription": {
+					"Rotate": "Microphone level",
+					"Push": "Mute (hold: next device)",
+					"Touch": "Mute / unmute",
+					"LongTouch": "Switch to next device"
+				}
+			},
+			"PropertyInspectorPath": "pi/device.html"
+		}
+	]
+}
