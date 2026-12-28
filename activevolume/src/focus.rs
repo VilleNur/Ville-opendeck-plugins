@@ -6,7 +6,7 @@
 
 use std::sync::mpsc::Sender;
 
-use zbus::blocking::Connection;
+use zbus::{Connection, block_on};
 
 const BUS_NAME: &str = "dev.deckplugins.ActiveVolume";
 const OBJECT_PATH: &str = "/Focus";
@@ -66,30 +66,20 @@ deckSend(workspace.activeWindow);
 /// Start the D-Bus service and (re)load the KWin script. Keep the returned
 /// connection alive for as long as focus events are wanted.
 pub fn start<T: Send + Sync + 'static>(tx: Sender<T>, make: fn(WindowInfo) -> T) -> Result<Connection, String> {
-    let conn = zbus::blocking::connection::Builder::session()
-        .map_err(|e| e.to_string())?
-        .name(names().0)
-        .map_err(|e| e.to_string())?
-        .serve_at(
-            OBJECT_PATH,
-            FocusService {
-                on_focus: Box::new(move |w| {
-                    let _ = tx.send(make(w));
-                }),
-            },
-        )
-        .map_err(|e| e.to_string())?
-        .build()
-        .map_err(|e| format!("D-Bus session connection failed: {e}"))?;
-
+    let conn = serve(zbus::connection::Builder::session(), Box::new(move |w| drop(tx.send(make(w)))))?;
     load_kwin_script(&conn)?;
     Ok(conn)
+}
+
+fn serve(bus: zbus::connection::Builder<'static>, on_focus: Box<dyn Fn(WindowInfo) + Send + Sync>) -> Result<Connection, String> {
+    let bus = bus.name(names().0).serve_at(OBJECT_PATH, FocusService { on_focus });
+    block_on(bus.build()).map_err(|e| format!("D-Bus session connection failed: {e}"))
 }
 
 static LOADS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 fn unload(conn: &Connection, name: &str) {
-    let _ = conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "unloadScript", &(name,));
+    let _ = block_on(conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "unloadScript", &(name,)));
 }
 
 /// (Re)load the KWin script. Safe to call again if focus events stop arriving.
@@ -99,8 +89,10 @@ fn unload(conn: &Connection, name: &str) {
 /// then hands back that dead copy, which never sends anything. The names in
 /// use are kept in a small file so the next start can unload them.
 pub fn load_kwin_script(conn: &Connection) -> Result<(), String> {
+    load_from(conn, &deck_sdk::runtime_dir().ok_or("XDG_RUNTIME_DIR isn't set")?)
+}
+fn load_from(conn: &Connection, dir: &std::path::Path) -> Result<(), String> {
     let (bus, base) = names();
-    let dir = deck_sdk::runtime_dir().ok_or("XDG_RUNTIME_DIR isn't set")?;
     let state = dir.join(format!("{base}.loaded"));
 
     // Unload what earlier runs (and the old fixed name) left behind.
@@ -113,15 +105,79 @@ pub fn load_kwin_script(conn: &Connection) -> Result<(), String> {
     let path = dir.join(format!("{base}.js"));
     std::fs::write(&path, SCRIPT.replace("@BUS@", &bus)).map_err(|e| format!("write KWin script: {e}"))?;
     let path = path.to_string_lossy().to_string();
-    let reply = conn
-        .call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "loadScript", &(path.as_str(), name.as_str()))
-        .map_err(|e| format!("KWin scripting is not available (is this KDE Plasma?): {e}"))?;
+    let args = (path.as_str(), name.as_str());
+    let load = conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "loadScript", &args);
+    let reply = block_on(load).map_err(|e| format!("KWin scripting is not available (is this KDE Plasma?): {e}"))?;
     let id: i32 = reply.body().deserialize().map_err(|e| e.to_string())?;
     if id < 0 {
         return Err("KWin refused to load the focus script".into());
     }
     let _ = std::fs::write(&state, format!("{name}\n"));
-    conn.call_method(Some("org.kde.KWin"), format!("/Scripting/Script{id}").as_str(), Some("org.kde.kwin.Script"), "run", &())
+    block_on(conn.call_method(Some("org.kde.KWin"), format!("/Scripting/Script{id}").as_str(), Some("org.kde.kwin.Script"), "run", &()))
         .map_err(|e| format!("KWin script run failed: {e}"))?;
     Ok(())
+}
+
+/// KWin's side, on a bus of the test's own: it takes the script, and "running" it
+/// reports a window as the script would.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+
+    struct Scripting;
+    #[zbus::interface(name = "org.kde.kwin.Scripting")]
+    impl Scripting {
+        #[zbus(name = "loadScript")]
+        fn load(&self, path: String, _name: String) -> i32 {
+            if std::fs::read_to_string(path).is_ok_and(|s| s.contains("callDBus(\"dev.deckplugins")) { 7 } else { -1 }
+        }
+        #[zbus(name = "unloadScript")]
+        fn unload(&self, _name: String) -> bool {
+            true
+        }
+    }
+    struct Script;
+    #[zbus::interface(name = "org.kde.kwin.Script")]
+    impl Script {
+        #[zbus(name = "run")]
+        async fn run(&self, #[zbus(connection)] c: &Connection) {
+            let window = ("42", "firefox", "Navigator", "org.mozilla.firefox", "Ää – page");
+            c.call_method(Some(names().0.as_str()), OBJECT_PATH, Some("dev.deckplugins.ActiveVolume"), "Activated", &window).await.unwrap();
+        }
+    }
+
+    #[test]
+    fn hears_which_window_has_focus() {
+        let Ok(mut daemon) =
+            Command::new("dbus-daemon").args(["--session", "--nofork", "--print-address=1"]).stdout(Stdio::piped()).spawn()
+        else {
+            eprintln!("skipped: no dbus-daemon");
+            return;
+        };
+        let mut address = String::new();
+        BufReader::new(daemon.stdout.take().unwrap()).read_line(&mut address).unwrap();
+        let bus = || zbus::connection::Builder::address(address.trim());
+        let kwin = bus().name("org.kde.KWin").serve_at("/Scripting", Scripting).serve_at("/Scripting/Script7", Script);
+        let _kwin = block_on(kwin.build()).unwrap();
+
+        let dir = std::env::temp_dir().join(format!("activevolume-focus-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let conn = serve(bus(), Box::new(move |w| drop(tx.send(w)))).unwrap();
+        for _ in 0..2 {
+            load_from(&conn, &dir).unwrap();
+            let w = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert_eq!((w.pid, w.resource_class.as_str(), w.caption.as_str()), (42, "firefox", "Ää – page"));
+        }
+        // Also when nothing here is waiting for the bus.
+        std::thread::sleep(Duration::from_millis(100));
+        load_from(&conn, &dir).unwrap();
+        assert!(rx.recv_timeout(Duration::from_secs(5)).is_ok());
+        std::fs::remove_dir_all(dir).unwrap();
+        daemon.kill().unwrap();
+        daemon.wait().unwrap();
+    }
 }

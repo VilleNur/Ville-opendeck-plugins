@@ -71,7 +71,7 @@ fn focus_script(id: &str, pids: &[u32]) -> String {
 fn focus_game(id: &str, pids: &[u32]) -> Result<(), String> {
     use std::sync::atomic::{AtomicU32, Ordering};
     static RUNS: AtomicU32 = AtomicU32::new(0);
-    let conn = zbus::blocking::Connection::session().map_err(|e| e.to_string())?;
+    let conn = zbus::block_on(zbus::Connection::session()).map_err(|e| e.to_string())?;
     // A fresh name each time: KWin can hand back a dead copy of a reused name.
     let name = format!("deckplugins-bosstimer-focus-{}-{}", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed));
     let file = deck_sdk::runtime_dir().ok_or("XDG_RUNTIME_DIR isn't set")?.join(format!("{name}.js"));
@@ -80,22 +80,34 @@ fn focus_game(id: &str, pids: &[u32]) -> Result<(), String> {
     // KWin reads and runs the file after `run` returns; clean up once it has.
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(3));
-        let _ = conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "unloadScript", &(name.as_str(),));
+        let _ = zbus::block_on(conn.call_method(
+            Some("org.kde.KWin"),
+            "/Scripting",
+            Some("org.kde.kwin.Scripting"),
+            "unloadScript",
+            &(name.as_str(),),
+        ));
         let _ = std::fs::remove_file(file);
     });
     done
 }
 
-fn run_script(conn: &zbus::blocking::Connection, path: &str, name: &str) -> Result<(), String> {
-    let reply = conn
-        .call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "loadScript", &(path, name))
-        .map_err(|e| e.to_string())?;
+fn run_script(conn: &zbus::Connection, path: &str, name: &str) -> Result<(), String> {
+    let args = (path, name);
+    let load = conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "loadScript", &args);
+    let reply = zbus::block_on(load).map_err(|e| e.to_string())?;
     let script: i32 = reply.body().deserialize().map_err(|e| e.to_string())?;
     if script < 0 {
         return Err("KWin refused the script".into());
     }
-    conn.call_method(Some("org.kde.KWin"), format!("/Scripting/Script{script}").as_str(), Some("org.kde.kwin.Script"), "run", &())
-        .map_err(|e| e.to_string())?;
+    zbus::block_on(conn.call_method(
+        Some("org.kde.KWin"),
+        format!("/Scripting/Script{script}").as_str(),
+        Some("org.kde.kwin.Script"),
+        "run",
+        &(),
+    ))
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 

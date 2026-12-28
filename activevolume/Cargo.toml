@@ -12,6 +12,6 @@ path = "src/main.rs"
 deck-sdk = { path = "../sdk" }
 serde_json.workspace = true
 base64.workspace = true
-zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+zbus = { version = "6", default-features = false, features = ["default-rt", "service"] }
 resvg = { version = "0.47", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png"] }
