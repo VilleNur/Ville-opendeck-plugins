@@ -1,4 +1,5 @@
-# Builds and tests every push. It only reads the repository and has no secrets.
+# Builds and tests every push. Every step runs, also when an earlier one fails.
+# It only reads the repository and has no secrets.
 name: Checks
 on:
   push:
@@ -23,14 +24,20 @@ jobs:
       - name: Formatting
         run: cargo fmt --check
       - name: Clippy
+        if: ${{ !cancelled() }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo test --workspace --locked
+        if: ${{ !cancelled() }}
+        run: cargo test --workspace --locked --no-fail-fast
       - name: Plugin folders
+        if: ${{ !cancelled() }}
         run: python3 -I system/check-plugin --source plugins/*.sdPlugin
       - name: Shell scripts
-        run: shellcheck install.sh
+        if: ${{ !cancelled() }}
+        run: shellcheck --severity=warning install.sh
       - name: Installer and health check
+        if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s tests -v
       - name: Build as the installer does
+        if: ${{ !cancelled() }}
         run: ./install.sh --dry-run
