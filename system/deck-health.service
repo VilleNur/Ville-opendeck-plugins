@@ -2,6 +2,7 @@
 Description=Recover stopped OpenDeck plugins
 [Service]
 Type=oneshot
+TimeoutStartSec=90
 # Not a "Starting" and a "Finished" line for every check; what the script prints is kept.
 LogLevelMax=notice
 SyslogLevel=notice

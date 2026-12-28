@@ -1,62 +1,163 @@
 #!/usr/bin/env bash
-# Build all plugins and install them into OpenDeck.
-# Usage: ./install.sh            build, copy, and hot-load into the running OpenDeck
-#        ./install.sh --no-load  build and copy only (OpenDeck picks them up on next start)
+# Build all plugins and install them into OpenDeck for the current user.
 set -euo pipefail
-cd "$(dirname "$0")"
 
-TARGET=x86_64-unknown-linux-gnu
-DEST="${XDG_CONFIG_HOME:-$HOME/.config}/opendeck/plugins"
-PLUGINS=(
-	"dev.deckplugins.activevolume.sdPlugin:opendeck-activevolume"
-	"dev.deckplugins.weather.sdPlugin:opendeck-weather"
-	"dev.deckplugins.bosstimer.sdPlugin:opendeck-bosstimer"
-	"dev.deckplugins.timer.sdPlugin:opendeck-timer"
-	"dev.deckplugins.sysmon.sdPlugin:opendeck-sysmon"
-	"dev.deckplugins.dashboard.sdPlugin:opendeck-dashboard"
-)
+usage() {
+	cat <<'X'
+Usage: ./install.sh [options]
+  (none)       build, install, and load into the running OpenDeck
+  --no-load    build and install, but leave the running OpenDeck alone:
+               it uses the new versions from its next start
+  --no-health  don't install or change the health check (deck-health)
+  --dry-run    build and check everything, then say what would be installed
+  --help       this text
+X
+}
 
-cargo build --release -p activevolume -p weather -p bosstimer -p timer -p sysmon -p dashboard
-
-mkdir -p "$DEST"
-for entry in "${PLUGINS[@]}"; do
-	id="${entry%%:*}"; bin="${entry##*:}"
-	mkdir -p "plugins/$id/$TARGET/bin"
-	install -m 755 "target/release/$bin" "plugins/$id/$TARGET/bin/$bin"
-	rm -rf "${DEST:?}/$id"
-	cp -r "plugins/$id" "$DEST/$id"
-	echo "installed $DEST/$id"
+load=1 health=1 dry=0
+for a in "$@"; do
+	case "$a" in
+		--no-load) load=0 ;;
+		--no-health) health=0 ;;
+		--dry-run) dry=1 ;;
+		--help | -h) usage; exit ;;
+		*) echo "Unknown option: $a" >&2; usage >&2; exit 2 ;;
+	esac
 done
 
+fail() { echo "install.sh: $*" >&2; exit 1; }
+
+cd "$(dirname "$(readlink -f "$0")")"
+[[ ${HOME:-} == /* ]] || fail "HOME isn't set"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+[[ $CONFIG == /* ]] || fail "XDG_CONFIG_HOME must be a full path, not '$CONFIG'"
+
+TARGET=x86_64-unknown-linux-gnu
+DEST="$CONFIG/opendeck/plugins"
+NAMES=(activevolume weather bosstimer timer sysmon dashboard)
+# Everything of a plugin's folder that is installed, besides the program.
+PARTS=(manifest.json icons layouts pi)
+
+for c in cargo bsdtar python3 install; do
+	command -v "$c" >/dev/null || fail "$c is missing"
+done
+
+packages=()
+for n in "${NAMES[@]}"; do packages+=(-p "$n"); done
+cargo build --release --locked "${packages[@]}"
+
+# --- Put everything together and check it before touching what is installed ---
+
+work="" replacing=0 done_with=()
+finish() {
+	local status=$?
+	trap - EXIT
+	if ((replacing)); then
+		echo "install.sh: failed, putting the old versions back" >&2
+		for id in "${done_with[@]}"; do
+			# Still in new/: this one wasn't replaced yet.
+			if [[ ! -e $work/new/$id ]]; then rm -rf "${DEST:?}/$id"; fi
+			if [[ -e $work/old/$id || -L $work/old/$id ]]; then
+				mv -T "$work/old/$id" "$DEST/$id" || {
+					echo "install.sh: $id couldn't be put back; it is in $work/old" >&2
+					work=""
+				}
+			fi
+		done
+	fi
+	if [[ -n $work ]]; then rm -rf "$work"; fi
+	exit "$status"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if ((dry)); then
+	work=$(mktemp -d)
+else
+	mkdir -p "$DEST"
+	# On the same disk as the plugins, so that replacing one is only a rename.
+	work=$(mktemp -d "$CONFIG/opendeck/.deckplugins-install.XXXXXX")
+fi
+mkdir "$work/new" "$work/old" "$work/dist"
+
+for n in "${NAMES[@]}"; do
+	id="dev.deckplugins.$n.sdPlugin"
+	[[ -s target/release/opendeck-$n ]] || fail "the program opendeck-$n wasn't built"
+	# Also here, for tools/fakedeck.
+	install -Dm755 "target/release/opendeck-$n" "plugins/$id/$TARGET/bin/opendeck-$n"
+	mkdir "$work/new/$id"
+	for part in "${PARTS[@]}"; do
+		if [[ -e plugins/$id/$part ]]; then cp -r "plugins/$id/$part" "$work/new/$id/"; fi
+	done
+	install -Dm755 "target/release/opendeck-$n" "$work/new/$id/$TARGET/bin/opendeck-$n"
+	python3 -I system/check-plugin "$work/new/$id" || fail "$id isn't complete"
+	(cd "$work/new" && bsdtar --format zip -cf "$work/dist/${id%.sdPlugin}.streamDeckPlugin" "$id")
+done
+
+if ((dry)); then
+	echo "Everything is built and complete. Without --dry-run this would"
+	for n in "${NAMES[@]}"; do echo "  install $DEST/dev.deckplugins.$n.sdPlugin"; done
+	if ((health)); then echo "  install and turn on the health check"; fi
+	if ((load)); then echo "  load the plugins into OpenDeck, if it is running"; fi
+	exit
+fi
+
+# --- Replace the installed plugins: all of them, or none ---
+
+replacing=1
+for n in "${NAMES[@]}"; do
+	id="dev.deckplugins.$n.sdPlugin"
+	done_with+=("$id")
+	if [[ -e $DEST/$id || -L $DEST/$id ]]; then mv -T "$DEST/$id" "$work/old/$id"; fi
+	mv -T "$work/new/$id" "$DEST/$id"
+done
+replacing=0
+for n in "${NAMES[@]}"; do echo "installed $DEST/dev.deckplugins.$n.sdPlugin"; done
+
+# Packages for OpenDeck's Plugin Manager ("Install from file"), which
+# refreshes the action list at once.
+mkdir -p dist
+mv -f "$work"/dist/*.streamDeckPlugin dist/
+echo "packages in $(pwd)/dist"
+
 # Before 2.0 the warnings key was a plugin of its own.
-if [[ -d "$DEST/dev.deckplugins.warnings.sdPlugin" ]]; then
+if [[ -d $DEST/dev.deckplugins.warnings.sdPlugin ]]; then
 	echo "The warnings key is now part of the weather plugin: add it again from there, and remove the old plugin (dev.deckplugins.warnings.sdPlugin)."
 fi
 
+problems=0
+
 # deck-health: restarts a plugin that has stopped (checked every 2 minutes).
-install -Dm644 system/deck-health "$HOME/.local/lib/opendeck/deck-health"
-for u in service timer; do
-	install -Dm644 "system/deck-health.$u" "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/deck-health.$u"
-done
-systemctl --user daemon-reload
-systemctl --user enable --now deck-health.timer
+if ((health)); then
+	install -Dm644 system/deck-health "$HOME/.local/lib/opendeck/deck-health"
+	for u in service timer; do
+		install -Dm644 "system/deck-health.$u" "$CONFIG/systemd/user/deck-health.$u"
+	done
+	if ! { systemctl --user daemon-reload && systemctl --user enable --now deck-health.timer; }; then
+		echo "The plugins are installed, but the health check couldn't be turned on." >&2
+		problems=1
+	fi
+fi
 
-# Also produce .streamDeckPlugin packages (zip files) for OpenDeck's
-# Plugin Manager → "Install from file", which refreshes the action list live.
-mkdir -p dist
-for entry in "${PLUGINS[@]}"; do
-	id="${entry%%:*}"
-	rm -f "dist/${id%.sdPlugin}.streamDeckPlugin"
-	(cd plugins && bsdtar --format zip -cf "../dist/${id%.sdPlugin}.streamDeckPlugin" "$id")
-done
-echo "packages in $(pwd)/dist"
-
-if [[ "${1:-}" != "--no-load" ]] && pgrep -x opendeck >/dev/null; then
-	# Forwarded to the running instance (single-instance): stops the old plugin
-	# process if any, starts the new one. OpenDeck itself is not restarted.
-	for entry in "${PLUGINS[@]}"; do
-		opendeck --reload-plugin "${entry%%:*}" >/dev/null 2>&1 &
-		sleep 1
+if ((load)) && pgrep -x opendeck >/dev/null; then
+	# Passed on to the running OpenDeck, which stops the old program and starts
+	# the new one. OpenDeck itself is not restarted.
+	jobs=()
+	for n in "${NAMES[@]}"; do
+		timeout 6 opendeck --reload-plugin "dev.deckplugins.$n.sdPlugin" >/dev/null 2>&1 &
+		jobs+=($!)
+		sleep "${INSTALL_PAUSE:-1}"
+	done
+	for i in "${!jobs[@]}"; do
+		status=0
+		wait "${jobs[$i]}" || status=$?
+		# 124: the request was passed on, but the command didn't end by itself.
+		if ((status != 0 && status != 124)); then
+			echo "OpenDeck didn't load ${NAMES[$i]} (error $status). Restart OpenDeck to use the new version." >&2
+			problems=1
+		fi
 	done
 	echo "asked the running OpenDeck to load the plugins"
 fi
+exit "$problems"

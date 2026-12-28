@@ -1,0 +1,39 @@
+#!/usr/bin/python3
+"""Check that a plugin folder is complete: check-plugin <folder> [--source]
+
+The manifest has to be valid, and everything it names has to be there.
+--source leaves out the program, which isn't built yet."""
+import json, os, sys
+from pathlib import Path
+
+
+def problems(folder, source=False):
+    try:
+        manifest = json.loads((folder / 'manifest.json').read_text())
+        actions = manifest['Actions']
+        files = [manifest['CodePathLin']] if not source else []
+        wanted = [manifest['Icon']] + [a['Icon'] for a in actions]
+        pages = [a.get('PropertyInspectorPath') or manifest.get('PropertyInspectorPath') for a in actions]
+        layouts = [a.get('Encoder', {}).get('layout', '$') for a in actions]
+        files += [p for p in pages if p] + [l for l in layouts if not l.startswith('$')]
+        manifest['Name'], manifest['Version']
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        return [f'manifest.json: {e!r}']
+    found = [f'{f} is missing' for f in files if not (folder / f).is_file()]
+    # Icons are named without their ending.
+    found += [f'icon {i} is missing' for i in wanted if not any((folder / (i + e)).is_file() for e in ('', '.svg', '.png'))]
+    if not source and not found and not os.access(folder / files[0], os.X_OK):
+        found.append(f'{files[0]} is not a program')
+    for layout in folder.glob('layouts/*.json'):
+        try:
+            json.loads(layout.read_text())
+        except ValueError as e:
+            found.append(f'{layout.name}: {e}')
+    return found
+
+
+if __name__ == '__main__':
+    args = [a for a in sys.argv[1:] if a != '--source']
+    bad = [f'{a}: {p}' for a in args for p in problems(Path(a), '--source' in sys.argv)]
+    print(*bad, sep='\n', end='\n' if bad else '', file=sys.stderr)
+    sys.exit(bool(bad) or not args)
