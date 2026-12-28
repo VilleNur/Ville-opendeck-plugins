@@ -1,7 +1,7 @@
 mod alerts;
 mod github;
-use chrono::Local;
 use deck_sdk::{EventExt, svg_data_uri, xml_escape};
+use jiff::Timestamp;
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -201,7 +201,7 @@ fn main() {
     let mut wait = Duration::ZERO;
     loop {
         let msg = mrx.recv_timeout(wait);
-        let t = Local::now().timestamp();
+        let t = Timestamp::now().as_second();
         match msg {
             Ok(Msg::Notice(i)) => fresh.push(i),
             Ok(Msg::Wake) => {}
@@ -320,7 +320,7 @@ fn main() {
             }
         }
         wait = match sleep_secs(&keys, &data, t, next) {
-            1 => Duration::from_millis(1005 - Local::now().timestamp_subsec_millis().min(999) as u64),
+            1 => Duration::from_millis(1005 - Timestamp::now().subsec_millisecond().min(999) as u64),
             n => Duration::from_secs(n),
         };
     }

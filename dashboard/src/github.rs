@@ -55,7 +55,7 @@ pub fn start() {
                     super::wake();
                 }
             }
-            let busy = Local::now().timestamp() < BUSY_UNTIL.load(Ordering::Relaxed);
+            let busy = Timestamp::now().as_second() < BUSY_UNTIL.load(Ordering::Relaxed);
             std::thread::park_timeout(if busy { EVERY_BUSY } else { EVERY });
         }
     });
@@ -109,7 +109,7 @@ pub fn open(d: &Data) {
             alerts::raise_window("upkeep", &[]);
         });
     }
-    BUSY_UNTIL.store(Local::now().timestamp() + BUSY_FOR, Ordering::Relaxed);
+    BUSY_UNTIL.store(Timestamp::now().as_second() + BUSY_FOR, Ordering::Relaxed);
     look_again();
 }
 /// A long name in two lines, split at the space nearest its middle. A note in

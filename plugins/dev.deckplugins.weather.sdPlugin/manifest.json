@@ -2,7 +2,7 @@
 	"Name": "Weather and Warnings",
 	"Description": "Live weather on a key or dial from Open-Meteo, and a key with official weather warnings for Finland, most of Europe, the USA and Canada. Search for a town once. No API keys.",
 	"Author": "Ville",
-	"Version": "2.7.1",
+	"Version": "2.8.0",
 	"CodePaths": {
 		"x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-weather"
 	},

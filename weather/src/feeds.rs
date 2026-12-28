@@ -15,7 +15,6 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use chrono::DateTime;
 use serde_json::{Value, json};
 
 use crate::{emma, municipalities};
@@ -345,7 +344,7 @@ fn field<'a>(n: roxmltree::Node<'a, '_>, key: &str) -> &'a str {
     n.children().find(|x| x.has_tag_name(key)).and_then(|x| x.text()).unwrap_or("").trim()
 }
 fn time(s: &str) -> Option<i64> {
-    DateTime::parse_from_rfc3339(s).ok().map(|d| d.timestamp())
+    crate::api::timestamp(s)
 }
 /// CAP's severity as a colour, for services that give no colour of their own.
 fn level(severity: &str) -> usize {
@@ -422,7 +421,7 @@ fn parse_fmi(xml: &str) -> Result<Feed, String> {
             continue;
         };
         let finnish = a.children().find(|n| n.has_tag_name("info") && field(*n, "language").starts_with("fi"));
-        let ts = |k| DateTime::parse_from_rfc3339(field(i, k)).ok().map(|d| d.timestamp());
+        let ts = |k| time(field(i, k));
         let (Some(start), Some(end)) = (ts("onset").or_else(|| ts("effective")), ts("expires")) else {
             unread.push(id);
             continue;
@@ -570,7 +569,8 @@ fn either<'a>(v: &'a Value, key: &str, other: &str) -> &'a str {
 /// "2.49.0.1.578.0.261228100000.0817_1_0" is from 28 December 2026 at 10:00 UTC.
 fn norwegian_time(id: &str) -> Option<i64> {
     let digits = id.split('.').find(|p| p.len() == 12 && p.bytes().all(|b| b.is_ascii_digit()))?;
-    Some(chrono::NaiveDateTime::parse_from_str(&format!("20{digits}"), "%Y%m%d%H%M%S").ok()?.and_utc().timestamp())
+    let t = jiff::civil::DateTime::strptime("%Y%m%d%H%M%S", format!("20{digits}")).ok()?;
+    Some(t.to_zoned_datetime(jiff::tz::TimeZone::UTC).ok()?.timestamp().as_second())
 }
 
 fn dwd(a: &Value) -> Result<Option<Alert>, ()> {

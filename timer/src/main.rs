@@ -14,8 +14,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
-use chrono::{Local, TimeZone};
 use deck_sdk::{EventExt, svg_data_uri, xml_escape};
+use jiff::{Timestamp, tz::TimeZone};
 use serde_json::{Value, json};
 
 const HOLD: Duration = Duration::from_millis(500);
@@ -118,8 +118,8 @@ fn tap(st: State, s: &Value, now: i64) -> State {
     }
 }
 /// The next time the local clock shows a multiple of `every` minutes (60: the next :00).
-fn next_mark(now: i64, every: i64) -> i64 {
-    let offset = Local.timestamp_millis_opt(now).single().map_or(0, |t| t.offset().local_minus_utc() as i64 * 1000);
+fn next_mark(now: i64, every: i64, zone: &TimeZone) -> i64 {
+    let offset = Timestamp::from_millisecond(now).map_or(0, |t| zone.to_offset(t).seconds() as i64 * 1000);
     let every = every * 60_000;
     ((now + offset).div_euclid(every) + 1) * every - offset
 }
@@ -133,7 +133,7 @@ fn hold(st: State, s: &Value, now: i64) -> Option<State> {
                 "half" => 30,
                 _ => return None,
             };
-            let end = next_mark(now, every);
+            let end = next_mark(now, every, &TimeZone::system());
             Some(State::Running { end, total: end - now })
         }
         _ if action == "none" => None,
@@ -147,10 +147,10 @@ fn hold(st: State, s: &Value, now: i64) -> Option<State> {
 }
 
 fn now_ms() -> i64 {
-    Local::now().timestamp_millis()
+    Timestamp::now().as_millisecond()
 }
 fn hhmm(ms: i64) -> String {
-    Local.timestamp_millis_opt(ms).single().map(|t| t.format("%H:%M").to_string()).unwrap_or_default()
+    Timestamp::from_millisecond(ms).map(|t| t.to_zoned_datetime(TimeZone::system()).strftime("%H:%M").to_string()).unwrap_or_default()
 }
 /// Time left, rounded up so a fresh 5-minute timer reads 5:00 and 0:00 means over.
 fn clock(left_ms: i64) -> String {
@@ -651,7 +651,9 @@ mod tests {
 
     #[test]
     fn hold_when_idle_rings_at_the_full_hour() {
-        let at = |h, m, s| Local.with_ymd_and_hms(2026, 12, 22, h, m, s).unwrap().timestamp_millis();
+        let at = |h, m, s| {
+            jiff::civil::date(2026, 12, 22).at(h, m, s, 0).to_zoned_datetime(TimeZone::system()).unwrap().timestamp().as_millisecond()
+        };
         let now = at(16, 22, 30);
         let until = |end| Some(State::Running { end, total: end - now });
         assert_eq!(hold(State::Idle, &json!({}), now), until(at(17, 0, 0)));
@@ -660,8 +662,8 @@ mod tests {
         // What a hold does to a running timer doesn't matter here.
         assert_eq!(hold(State::Idle, &json!({"hold": "none"}), now), until(at(17, 0, 0)));
         // At exactly :00 it means the next one, and it works across midnight.
-        assert_eq!(next_mark(at(17, 0, 0), 60), at(18, 0, 0));
-        assert_eq!(next_mark(at(23, 59, 59), 60), at(23, 59, 59) + 1000);
+        assert_eq!(next_mark(at(17, 0, 0), 60, &TimeZone::system()), at(18, 0, 0));
+        assert_eq!(next_mark(at(23, 59, 59), 60, &TimeZone::system()), at(23, 59, 59) + 1000);
     }
 
     #[test]
@@ -709,6 +711,21 @@ mod tests {
         assert!(slot("d.v1.5 games.Keypad.2.0").unwrap().0.ends_with("opendeck/profiles/d/v1.5 games.json"));
         assert!(slot("d.Work/Mail.Keypad.2.0").unwrap().0.ends_with("opendeck/profiles/d/Work/Mail.json"));
         assert!(slot("d.../../x.Keypad.2.0").is_none() && slot("d/e.P.Keypad.2.0").is_none());
+    }
+
+    #[test]
+    fn full_hours_when_the_clocks_change() {
+        let mark = |zone: &str, at: &str, every| {
+            let zone = TimeZone::get(zone).unwrap();
+            let end = next_mark(at.parse::<Timestamp>().unwrap().as_millisecond(), every, &zone);
+            Timestamp::from_millisecond(end).unwrap().to_zoned_datetime(zone).strftime("%H:%M %:z").to_string()
+        };
+        // Helsinki: 03:00 becomes 04:00 in March, and 04:00 becomes 03:00 in October.
+        assert_eq!(mark("Europe/Helsinki", "2027-03-28T00:30:00Z", 60), "04:00 +03:00");
+        assert_eq!(mark("Europe/Helsinki", "2027-10-31T00:30:00Z", 60), "03:00 +02:00");
+        // Zones that are not whole hours from UTC.
+        assert_eq!(mark("Asia/Kathmandu", "2027-01-01T00:00:00Z", 60), "06:00 +05:45");
+        assert_eq!(mark("America/St_Johns", "2027-01-01T00:00:00Z", 30), "21:00 -03:30");
     }
 
     #[test]

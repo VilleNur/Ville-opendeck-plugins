@@ -8,8 +8,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Local};
 use deck_sdk::{Deck, EventExt, svg_data_uri, xml_escape};
+use jiff::{Timestamp, tz::TimeZone};
 use serde_json::Value;
 
 use crate::api;
@@ -305,7 +305,7 @@ pub fn run(deck: Deck, tx: mpsc::Sender<Msg>, rx: mpsc::Receiver<Msg>, feeds: Ar
                     eprintln!("Open-Meteo fetch: {}", if r.is_ok() { "ok" } else { "failed" });
                 }
                 repaint = Instant::now() + Duration::from_secs(5);
-                let f = Forecast::new(*r, forecasts.remove(&q), Local::now().timestamp());
+                let f = Forecast::new(*r, forecasts.remove(&q), Timestamp::now().as_second());
                 forecasts.insert(q, f);
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -368,7 +368,7 @@ pub fn run(deck: Deck, tx: mpsc::Sender<Msg>, rx: mpsc::Receiver<Msg>, feeds: Ar
                     }
                     "systemDidWakeUp" => {
                         // Those too old to show start over as "Loading".
-                        let now = Local::now().timestamp();
+                        let now = Timestamp::now().as_second();
                         forecasts.retain(|_, f| {
                             f.slept = true;
                             f.fails = 0;
@@ -383,7 +383,7 @@ pub fn run(deck: Deck, tx: mpsc::Sender<Msg>, rx: mpsc::Receiver<Msg>, feeds: Ar
         let wanted: HashSet<_> =
             keys.values().filter(|k| k.settings["model"] == true).filter_map(|k| forecast_query(&k.settings)).collect();
         // Kept for a while without a key too: its page may come back into view.
-        let now = Local::now().timestamp();
+        let now = Timestamp::now().as_second();
         forecasts.retain(|q, f| wanted.contains(q) || f.weather(now).is_some());
         for q in wanted.iter().cloned() {
             if forecasts.get(&q).is_none_or(|f| Instant::now() >= f.next) && fetching.insert(q.clone()) {
@@ -584,7 +584,7 @@ fn cut(text: &str, most: usize) -> String {
 }
 
 fn clock(at: i64, format: &str) -> String {
-    DateTime::from_timestamp(at, 0).map(|t| t.with_timezone(&Local).format(format).to_string()).unwrap_or_default()
+    Timestamp::from_second(at).map(|t| t.to_zoned_datetime(TimeZone::system()).strftime(format).to_string()).unwrap_or_default()
 }
 
 /// "From Tue 14:00" or "To 18:00", in this computer's time.
@@ -594,8 +594,8 @@ pub fn when(start: i64, end: i64, now: i64, format: &str) -> String {
 /// The same in a time zone (seconds from UTC, or this computer's), and in Finnish.
 pub fn when_in(start: i64, end: i64, now: i64, format: &str, zone: Option<i64>, fi: bool) -> String {
     let local = |at: i64| {
-        let t = DateTime::from_timestamp(at.saturating_add(zone.unwrap_or(0)), 0)?;
-        Some(if zone.is_some() { t.naive_utc() } else { t.with_timezone(&Local).naive_local() })
+        let t = Timestamp::from_second(at.saturating_add(zone.unwrap_or(0))).ok()?;
+        Some(t.to_zoned_datetime(if zone.is_some() { TimeZone::UTC } else { TimeZone::system() }).datetime())
     };
     let future = start > now;
     let Some(t) = local(if future { start } else { end }) else {
@@ -605,10 +605,10 @@ pub fn when_in(start: i64, end: i64, now: i64, format: &str, zone: Option<i64>, 
     let today = local(now).is_some_and(|n| n.date() == t.date());
     let format = if today { format.trim_start_matches("%a ") } else { format };
     if fi {
-        let day = crate::weekday_name(&t.format("%Y-%m-%d").to_string(), true);
-        return format!("{} {}", t.format(&format.replace("%a", day)), if future { "alkaen" } else { "asti" });
+        let day = crate::weekday_name(&t.strftime("%Y-%m-%d").to_string(), true);
+        return format!("{} {}", t.strftime(&format.replace("%a", day)), if future { "alkaen" } else { "asti" });
     }
-    format!("{} {}", if future { "From" } else { "To" }, t.format(format))
+    format!("{} {}", if future { "From" } else { "To" }, t.strftime(format))
 }
 
 fn seconds(s: &Value, k: &str, normal: u64) -> u64 {

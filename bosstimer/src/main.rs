@@ -12,7 +12,6 @@ use std::collections::HashMap;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
-use chrono::Timelike;
 use deck_sdk::{Deck, EventExt, svg_data_uri, xml_escape};
 use serde_json::Value;
 
@@ -255,8 +254,8 @@ fn local_hms() -> (u32, u32, u32) {
             return (p[0], p[1], p[2]);
         }
     }
-    let now = chrono::Local::now();
-    (now.hour(), now.minute(), now.second())
+    let now = jiff::ZonedDateTime::now();
+    (now.hour() as u32, now.minute() as u32, now.second() as u32)
 }
 
 struct Instance {
@@ -296,7 +295,7 @@ fn until_next_second(subsec_ms: u32) -> Duration {
 /// Sleep until the face can change: the next second, a held key reaching
 /// HOLD, or a quarter second while the alert preview plays.
 fn next_wait(instances: &HashMap<String, Instance>) -> Duration {
-    let mut wait = until_next_second(chrono::Local::now().timestamp_subsec_millis());
+    let mut wait = until_next_second(jiff::Timestamp::now().subsec_millisecond() as u32);
     for inst in instances.values() {
         if inst.demo_since.is_some() {
             wait = wait.min(Duration::from_millis(250));
@@ -434,7 +433,7 @@ fn main() {
                 Some("before") if cfg.before > 0 => cfg.before * 60,
                 _ => -1,
             };
-            let stamp = chrono::Local::now().timestamp() / 60;
+            let stamp = jiff::Timestamp::now().as_second() / 60;
             if lead >= 0 && (rel + lead).rem_euclid(3600) < 2 && inst.sounded != Some(stamp) && inst.demo_since.is_none() {
                 inst.sounded = Some(stamp);
                 std::thread::spawn(|| {

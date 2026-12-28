@@ -453,7 +453,7 @@ fn check_updates() {
             .args([CHECK_LIMIT, "systemctl", "--user", "start", "arch-update.service"])
             .status()
             .is_ok_and(|s| s.success());
-        FAILED_AT.store(if ok { 0 } else { chrono::Local::now().timestamp() }, Ordering::Relaxed);
+        FAILED_AT.store(if ok { 0 } else { Timestamp::now().as_second() }, Ordering::Relaxed);
         std::thread::sleep(CHECK_SHOWN.saturating_sub(started.elapsed()));
         CHECKING.store(false, Ordering::Relaxed);
         CHECK_DONE.store(true, Ordering::Relaxed);

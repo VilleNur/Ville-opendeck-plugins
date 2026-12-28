@@ -433,7 +433,7 @@ pub fn radar(lat: &str, lon: &str) -> Result<Option<Radar>, String> {
 
 fn parse_radar(v: &Value) -> Result<Option<Radar>, String> {
     let p = &v["properties"];
-    let time = |v: &Value| chrono::DateTime::parse_from_rfc3339(v.as_str()?).ok().map(|t| t.timestamp());
+    let time = |v: &Value| timestamp(v.as_str()?);
     let updated = time(&p["meta"]["updated_at"]).ok_or("MET radar: unexpected answer")?;
     let series = p["timeseries"].as_array().ok_or("MET radar: unexpected answer")?;
     match p["meta"]["radar_coverage"].as_str() {
@@ -744,7 +744,7 @@ pub fn local_minute_string(utc_offset: i64) -> String {
 
 /// "YYYY-MM-DDTHH:MM"
 pub fn minute_string(secs: i64) -> String {
-    chrono::DateTime::from_timestamp(secs, 0).unwrap_or_default().format("%Y-%m-%dT%H:%M").to_string()
+    jiff::Timestamp::from_second(secs).unwrap_or_default().strftime("%Y-%m-%dT%H:%M").to_string()
 }
 
 #[cfg(test)]
@@ -783,9 +783,14 @@ pub fn minutes_between(a: &str, b: &str) -> i64 {
 }
 
 /// Days from 1970-01-01 to a "YYYY-MM-DD…" date.
+/// Unix time of "2026-12-28T10:00:00+02:00". The last days of year 9999 mean "no end".
+pub fn timestamp(s: &str) -> Option<i64> {
+    if s.starts_with("9999-") { Some(i64::MAX / 2) } else { s.parse::<jiff::Timestamp>().ok().map(|t| t.as_second()) }
+}
+
 fn day_number(date: &str) -> i64 {
-    let day: Option<chrono::NaiveDate> = date.get(..10).and_then(|d| d.parse().ok());
-    day.map_or(0, |d| d.signed_duration_since(chrono::NaiveDate::default()).num_days())
+    let day: Option<jiff::civil::Date> = date.get(..10).and_then(|d| d.parse().ok());
+    day.map_or(0, |d| d.duration_since(jiff::civil::date(1970, 1, 1)).as_hours() / 24)
 }
 
 /// Weekday of a "YYYY-MM-DD" date, 0 = Monday.
@@ -835,6 +840,15 @@ mod tests {
         );
         assert_eq!((&found[1]["country"], &found[1]["region"]), (&"DE".into(), &Value::Null));
         assert!(places(&serde_json::json!({})).is_empty());
+    }
+
+    #[test]
+    fn times_with_and_without_a_zone() {
+        assert_eq!(timestamp("2026-12-28T10:00:00+02:00"), timestamp("2026-12-28T08:00:00.5Z"));
+        assert_eq!(timestamp("2027-03-28T00:59:59Z"), Some(1806195599));
+        assert!(timestamp("9999-12-31T23:59:59Z") > timestamp("2100-01-01T00:00:00Z"));
+        assert!(["", "2026-12-28", "2026-12-28T10:00:00", "2026-02-30T10:00:00Z"].iter().all(|t| timestamp(t).is_none()));
+        assert_eq!((day_number("1970-01-01"), day_number("2028-02-29"), day_number("x")), (0, 21243, 0));
     }
 
     #[test]
