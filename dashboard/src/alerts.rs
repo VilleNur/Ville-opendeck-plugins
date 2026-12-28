@@ -157,7 +157,9 @@ fn identify(name: &str) -> Option<usize> {
 fn has_red_dot(argb: &[u8]) -> bool {
     let px = argb.len() / 4;
     let red = argb
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|p| p[0] > 128 && p[1] >= 170 && p[2] <= 110 && p[3] <= 110)
         .count();
     px > 0 && red * 500 >= px
@@ -170,7 +172,7 @@ fn has_badge(size: usize, argb: &[u8]) -> bool {
     let w = size as f32;
     let (radius, ring) = (w * 0.3, w / 20.0);
     let (mut rim, mut gap) = ((0, 0), (0, 0));
-    for (i, p) in argb.chunks_exact(4).enumerate().take(size.saturating_mul(size)) {
+    for (i, p) in argb.as_chunks::<4>().0.iter().enumerate().take(size.saturating_mul(size)) {
         let (x, y) = ((i % size) as f32 + 0.5, (i / size) as f32 + 0.5);
         let d = (x - (w - radius)).hypot(y - radius);
         let solid = usize::from(p[0] > 128);
@@ -737,7 +739,7 @@ fn sources_by_executable() {
 #[test]
 fn red_dot_detection() {
     // 10x10 grey icon: no dot. Then a 3x3 red patch: dot.
-    let mut icon: Vec<u8> = std::iter::repeat([255u8, 90, 90, 100]).take(100).flatten().collect();
+    let mut icon: Vec<u8> = [255u8, 90, 90, 100].repeat(100);
     assert!(!has_red_dot(&icon));
     for p in 0..9 {
         icon[p * 4..p * 4 + 4].copy_from_slice(&[255, 230, 40, 40]);
@@ -772,7 +774,7 @@ fn telegram_icon_names() {
 #[cfg(test)]
 fn add_badge(size: usize, argb: &mut [u8]) {
     let (w, r) = (size as f32, size as f32 * 0.3);
-    for (i, p) in argb.chunks_exact_mut(4).enumerate() {
+    for (i, p) in argb.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let (x, y) = ((i % size) as f32 + 0.5 - (w - r), (i / size) as f32 + 0.5 - r);
         let d = x.hypot(y);
         if d < r + w / 20.0 + 0.5 {

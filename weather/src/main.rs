@@ -51,7 +51,7 @@ const SHARED_MAX_AGE: Duration = Duration::from_secs(180);
 
 enum Msg {
     Deck(Value),
-    Fetched(Query, Result<Weather, String>),
+    Fetched(Query, Box<Result<Weather, String>>),
 }
 
 /// Download unless the shared cache is younger than this.
@@ -115,7 +115,7 @@ impl Instance {
             if self.dial_pos == 0 { 0 } else { self.number("back", 30) }
         } else if let Some(r) = self.rotation() {
             if self.views().len() > 1 { r } else { 0 }
-        } else if self.view % self.views().len() == 0 {
+        } else if self.view.is_multiple_of(self.views().len()) {
             0
         } else {
             self.number("back", 0) // a key stays where it was left
@@ -1132,7 +1132,7 @@ fn worker(jobs: mpsc::Receiver<Fetch>, tx: Sender<Msg>) {
     for Fetch(q, max_age) in jobs {
         // A crash here would leave every weather key waiting for good.
         let r = std::panic::catch_unwind(|| api::fetch_shared(&q, max_age)).unwrap_or_else(|_| Err("forecast worker failed".into()));
-        let _ = tx.send(Msg::Fetched(q, r));
+        let _ = tx.send(Msg::Fetched(q, Box::new(r)));
     }
 }
 
@@ -1226,7 +1226,7 @@ fn main() {
         let retry = app.next_retry().unwrap_or(Duration::MAX).min(app.timers());
         match rx.recv_timeout(retry.clamp(Duration::from_millis(5), Duration::from_secs(5))) {
             Ok(Msg::Deck(ev)) => app.handle_deck(ev),
-            Ok(Msg::Fetched(q, r)) => app.on_fetched(q, r),
+            Ok(Msg::Fetched(q, r)) => app.on_fetched(q, *r),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
         }

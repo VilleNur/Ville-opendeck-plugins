@@ -203,6 +203,7 @@ pub fn watch<T: Send + 'static>(tx: Sender<T>, make: fn() -> T) {
                             || line.contains("server");
                         if relevant && tx.send(make()).is_err() {
                             let _ = child.kill();
+                            let _ = child.wait();
                             return;
                         }
                     }

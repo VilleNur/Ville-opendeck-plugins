@@ -256,7 +256,7 @@ fn cpu_ghz() -> Option<f64> {
             n += 1.0;
         }
     }
-    (n > 0.0).then(|| sum / n / 1e6)
+    (n > 0.0).then_some(sum / n / 1e6)
 }
 
 /// Short device name: "G502 X LIGHTSPEED" → "G502 X", "Wacom Intuos Pro M" → "Intuos Pro M".

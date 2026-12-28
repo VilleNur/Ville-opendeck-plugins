@@ -303,13 +303,15 @@ impl App {
         let stream_icon = streams.first().map(|s| s.icon_name.clone()).unwrap_or_default();
         let class_lower = w.resource_class.to_lowercase();
         let game_icon = steam_icon(w, streams).unwrap_or_default();
+        // Windows and sounds may name an icon, but not a file.
+        let name = |s| if str::contains(s, '/') { "" } else { s };
         let cands = [
             game_icon.as_str(),
             icon_name.as_str(),
-            w.desktop_file.as_str(),
-            stream_icon.as_str(),
-            w.resource_class.as_str(),
-            class_lower.as_str(),
+            name(&w.desktop_file),
+            name(&stream_icon),
+            name(&w.resource_class),
+            name(&class_lower),
         ];
         self.icons.icon_uri(&cands).unwrap_or_else(|| self.speaker_icon.clone())
     }
@@ -352,7 +354,7 @@ impl App {
     }
 
     /// The choice shown on the dial right now, if it is not following focus.
-    fn shown_choice<'a>(inst: &'a Instance) -> Option<&'a Choice> {
+    fn shown_choice(inst: &Instance) -> Option<&Choice> {
         match &inst.mode {
             Mode::Picking { list, pos, .. } => list.get(*pos),
             Mode::Brief { choice, .. } => Some(choice),
@@ -1103,6 +1105,7 @@ mod tests {
         let streams = vec![stream(1, vec![child.id()], "sleep", "x"), stream(2, vec![1], "other", "other")];
         let got: Vec<u32> = streams_for(&w, &streams).iter().map(|s| s.index).collect();
         child.kill().ok();
+        child.wait().ok();
         assert_eq!(got, vec![1]);
     }
 

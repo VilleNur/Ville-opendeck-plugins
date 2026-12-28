@@ -217,7 +217,7 @@ fn only_the_whole_country_has_a_town_of_its_own() {
 /// or the next timer (rotation, repaint, fetch) is due.
 pub enum Msg {
     Deck(Value),
-    City(api::Query, Result<api::Weather, String>),
+    City(api::Query, Box<Result<api::Weather, String>>),
 }
 
 /// Time left until `at` (zero if past).
@@ -309,7 +309,7 @@ pub fn run(deck: Deck, tx: mpsc::Sender<Msg>, rx: mpsc::Receiver<Msg>, feeds: Ar
                     eprintln!("Open-Meteo fetch: {}", if r.is_ok() { "ok" } else { "failed" });
                 }
                 repaint = Instant::now() + Duration::from_secs(5);
-                let f = Forecast::new(r, forecasts.remove(&q), Local::now().timestamp());
+                let f = Forecast::new(*r, forecasts.remove(&q), Local::now().timestamp());
                 forecasts.insert(q, f);
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -393,7 +393,7 @@ pub fn run(deck: Deck, tx: mpsc::Sender<Msg>, rx: mpsc::Receiver<Msg>, feeds: Ar
                 let tx = tx.clone();
                 std::thread::spawn(move || {
                     let r = std::panic::catch_unwind(|| api::fetch_shared(&q, Duration::from_secs(600))).unwrap_or_else(|_| Err("forecast worker failed".into()));
-                    let _ = tx.send(Msg::City(q, r));
+                    let _ = tx.send(Msg::City(q, Box::new(r)));
                 });
             }
         }

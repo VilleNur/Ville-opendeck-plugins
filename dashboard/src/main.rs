@@ -359,8 +359,7 @@ fn sleeps_until_needed() {
 }
 #[test]
 fn alert_clear() {
-    let mut k = Key::default();
-    k.events = [vec![1, 2], vec![3], vec![]];
+    let mut k = Key { events: [vec![1, 2], vec![3], vec![]], ..Default::default() };
     let mut d = Data {
         updates: Some(4),
         ..Default::default()
@@ -423,8 +422,7 @@ fn cleared_alerts_stay_away_after_a_restart() {
 }
 #[test]
 fn waits_for_a_late_badge() {
-    let mut k = Key::default();
-    k.events = [vec![100], vec![], vec![100]];
+    let mut k = Key { events: [vec![100], vec![], vec![100]], ..Default::default() };
     // Notified, but the icons show nothing yet: ZapFast's may still come.
     for i in [alerts::WA, alerts::MAIL] {
         alerts::follow_icon(&mut k, i, 1, 120);

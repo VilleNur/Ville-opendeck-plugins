@@ -221,7 +221,7 @@ struct Row {
 }
 
 enum Page {
-    Detail(Detail),
+    Detail(Box<Detail>),
     Rows(String, Vec<Row>),
 }
 
@@ -230,7 +230,7 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
     match view {
         "cpu" => {
             let load = std::fs::read_to_string("/proc/loadavg").ok().and_then(|l| l.split_whitespace().next().map(String::from)).unwrap_or_default();
-            Page::Detail(Detail {
+            Page::Detail(Box::new(Detail {
                 title: "CPU".into(),
                 badge: temp(s.cpu_temp, o),
                 badge_color: temp_color(s.cpu_temp, o.cpu_warn),
@@ -247,7 +247,7 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                 color: C_CPU,
                 series: h.last("cpu", n).into_iter().map(|v| v / 100.0).collect(),
                 series2: None,
-            })
+            }))
         }
         "gpu" => match &s.gpu {
             Some(g) => {
@@ -266,7 +266,7 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                 if g.mem_temp.is_some() {
                     d2.push(format!("VRAM {}", temp(g.mem_temp, o)));
                 }
-                Page::Detail(Detail {
+                Page::Detail(Box::new(Detail {
                     title: "GPU".into(),
                     badge: temp(hot, o),
                     badge_color: temp_color(hot, o.gpu_warn),
@@ -280,14 +280,14 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                     color: C_GPU,
                     series: h.last("gpu", n).into_iter().map(|v| v / 100.0).collect(),
                     series2: None,
-                })
+                }))
             }
             None => Page::Rows("GPU".into(), vec![Row { label: "No GPU data".into(), value: String::new(), frac: None, color: C_GPU, value_color: C_SUB }]),
         },
         "vram" => match &s.gpu {
             Some(g) if g.vram_total > 0 => {
                 let frac = g.vram_used as f64 / g.vram_total as f64;
-                Page::Detail(Detail {
+                Page::Detail(Box::new(Detail {
                     title: "VRAM".into(),
                     badge: format!("{:.0}%", frac * 100.0),
                     badge_color: C_SUB,
@@ -301,7 +301,7 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                     color: C_VRAM,
                     series: h.last("vram", n),
                     series2: None,
-                })
+                }))
             }
             _ => Page::Rows("VRAM".into(), vec![Row { label: "No GPU data".into(), value: String::new(), frac: None, color: C_VRAM, value_color: C_SUB }]),
         },
@@ -311,7 +311,7 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
             if s.ram_temp.is_some() {
                 d2.push(temp(s.ram_temp, o));
             }
-            Page::Detail(Detail {
+            Page::Detail(Box::new(Detail {
                 title: "RAM".into(),
                 badge: format!("{:.0}%", frac * 100.0),
                 badge_color: C_SUB,
@@ -325,13 +325,13 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                 color: C_RAM,
                 series: h.last("ram", n),
                 series2: None,
-            })
+            }))
         }
         "net" => {
             let rx = h.last("rx", n);
             let tx = h.last("tx", n);
             let max = rx.iter().chain(tx.iter()).copied().fold(64_000.0, f64::max);
-            Page::Detail(Detail {
+            Page::Detail(Box::new(Detail {
                 title: "Download".into(),
                 badge: s.net_iface.clone(),
                 badge_color: C_LABEL,
@@ -345,13 +345,13 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                 color: C_RX,
                 series: rx.into_iter().map(|v| v / max).collect(),
                 series2: Some((tx.into_iter().map(|v| v / max).collect(), C_TX)),
-            })
+            }))
         }
         "disk" => {
             let r = h.last("read", n);
             let w = h.last("write", n);
             let max = r.iter().chain(w.iter()).copied().fold(1_000_000.0, f64::max);
-            Page::Detail(Detail {
+            Page::Detail(Box::new(Detail {
                 title: "Disk read".into(),
                 badge: s.busiest_disk.clone(),
                 badge_color: C_LABEL,
@@ -365,7 +365,7 @@ fn page(view: &str, s: &Snapshot, h: &History, p: &Peaks, o: &Opts) -> Page {
                 color: C_DISK_R,
                 series: r.into_iter().map(|v| v / max).collect(),
                 series2: Some((w.into_iter().map(|v| v / max).collect(), C_DISK_W)),
-            })
+            }))
         }
         "temps" => {
             let gpu_hot = s.gpu.as_ref().and_then(|g| g.junction.or(g.edge));
@@ -469,7 +469,22 @@ fn strip_graph(d: &Detail) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">{body}</svg>"#)
 }
 
-fn rows_bars(rows: &[Row], top: f64, step: f64, x: f64, w: f64, offset: f64, h: f64, total: f64, wide: f64) -> String {
+/// Where the bars of a page with rows go.
+struct Bars {
+    /// The first row, and the distance between rows.
+    top: f64,
+    step: f64,
+    /// The bar in its row.
+    x: f64,
+    offset: f64,
+    w: f64,
+    h: f64,
+    /// Width and height of the picture.
+    size: (f64, f64),
+}
+
+fn rows_bars(rows: &[Row], b: &Bars) -> String {
+    let Bars { top, step, x, offset, w, h, size: (wide, total) } = *b;
     let mut body = String::new();
     for (i, r) in rows.iter().enumerate() {
         if let Some(f) = r.frac {
@@ -499,7 +514,7 @@ fn strip_feedback(page: &Page) -> (&'static str, Value) {
             }),
         ),
         Page::Rows(_, rows) => {
-            let mut fb = json!({"bars": {"value": svg_data_uri(&rows_bars(rows, 2.0, 24.5, 8.0, 184.0, 20.0, 3.0, 100.0, 200.0))}});
+            let mut fb = json!({"bars": {"value": svg_data_uri(&rows_bars(rows, &Bars { top: 2.0, step: 24.5, x: 8.0, offset: 20.0, w: 184.0, h: 3.0, size: (200.0, 100.0) }))}});
             for i in 0..4 {
                 let (l, v, c) = rows.get(i).map(|r| (r.label.as_str(), r.value.as_str(), r.value_color)).unwrap_or(("", "", C_TEXT));
                 fb[format!("l{i}")] = json!({"value": l});
@@ -578,7 +593,7 @@ fn key_svg(page: &Page, dots: (usize, usize)) -> String {
                 body += &t(6.0, y, lsize, "start", C_SUB, &label);
                 body += &t(138.0, y, *vsize, "end", r.value_color, &r.value);
             }
-            let bars = rows_bars(rows, top, step, 6.0, 132.0, 6.0, 4.0, 144.0, 144.0);
+            let bars = rows_bars(rows, &Bars { top, step, x: 6.0, offset: 6.0, w: 132.0, h: 4.0, size: (144.0, 144.0) });
             body += bars.trim_start_matches(|c| c != '>').trim_start_matches('>').trim_end_matches("</svg>");
         }
     }

@@ -95,7 +95,13 @@ impl Icons {
         for raw in [desktop_file, class, name] {
             let raw = raw.trim().trim_end_matches(".desktop");
             // A window or sound names itself: it must not lead outside the folders.
-            if raw.is_empty() || raw.contains('/') {
+            // Some windows give the full path of their .desktop file.
+            let raw = match raw.rsplit_once('/') {
+                None => raw,
+                Some((dir, file)) if self.data_dirs.iter().any(|d| d.join("applications") == Path::new(dir)) => file,
+                Some(_) => continue,
+            };
+            if raw.is_empty() {
                 continue;
             }
             for v in [raw.to_string(), raw.to_lowercase()] {
@@ -124,6 +130,7 @@ impl Icons {
 
     fn find_icon_file(&self, icon: &str) -> Option<PathBuf> {
         let p = Path::new(icon);
+        // From an app's .desktop file: the caller drops those that windows and sounds give.
         if p.is_absolute() {
             return p.is_file().then(|| p.to_path_buf());
         }
@@ -178,6 +185,10 @@ fn names_stay_in_their_folders() {
     }
     let mut icons = Icons { data_dirs: vec![share], ..Default::default() };
     assert!(icons.find_desktop("app", "", "").is_some() && icons.find_desktop("../../outside", "", "").is_none());
+    // Some windows give the whole path.
+    let path = |f: &str| root.join(f).to_string_lossy().into_owned();
+    assert!(icons.find_desktop(&path("share/applications/app.desktop"), "", "").is_some());
+    assert!(icons.find_desktop(&path("outside.desktop"), "", "").is_none());
     assert!(icons.find_icon_file("app").is_some() && icons.find_icon_file("../../outside").is_none());
     std::fs::remove_dir_all(root).unwrap();
 }
