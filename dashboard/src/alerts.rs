@@ -743,8 +743,6 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
             "off".into()
         } else if i == UPD && d.updates.is_none() {
             "?".into()
-        } else if on_false(&k.s, "dots") {
-            if c[i] > 0 { "●" } else { "–" }.into()
         } else {
             c[i].min(999).to_string()
         };
