@@ -52,6 +52,9 @@ fn state_file() -> std::path::PathBuf {
     deck_sdk::state_home().join("deckplugins/alerts.json")
 }
 fn save(d: &Data) {
+    if cfg!(test) {
+        return; // the tests press keys too, and this is the user's own file
+    }
     let f = state_file();
     let tmp = f.with_extension("tmp");
     if let Some(dir) = f.parent() {
@@ -134,12 +137,12 @@ fn fit(y: i32, max: i32, c: &str, t: &str) -> String {
     let v = if t.chars().count() > 19 { t.chars().take(17).collect::<String>() + "…" } else { t.into() };
     txt(72, y, (201 / v.chars().count().max(1) as i32).clamp(10, max), c, &v)
 }
-fn card(title: &str, big: &str, detail: &str, color: &str, pulse: bool) -> String {
+/// `crowded`: something is in the top right corner, so a long title moves aside.
+fn card(title: &str, big: &str, detail: &str, color: &str, crowded: bool) -> String {
     let mut b = format!(
-        r#"<rect x="3" y="4" width="138" height="136" rx="12" fill="{color}" opacity="{}"/><rect x="50" y="7" width="44" height="4" rx="2" fill="{color}"/>"#,
-        if pulse { "0.38" } else { "0.10" }
+        r#"<rect x="3" y="4" width="138" height="136" rx="12" fill="{color}" opacity="0.10"/><rect x="50" y="7" width="44" height="4" rx="2" fill="{color}"/>"#,
     );
-    b += &fit(33, 17, color, title);
+    b += &if crowded && title.len() > 8 { txt(56, 33, 16, color, title) } else { fit(33, 17, color, title) };
     b += &fit(86, 37, "#ffffff", big);
     b += &fit(122, 16, color, detail);
     wrap(&b)
@@ -263,7 +266,7 @@ fn main() {
             for k in keys.values_mut().filter(|k| on(&k.s, alerts::IDS[i])) {
                 k.events[i].push(t);
                 k.badged[i] = false;
-                k.last_alert = t;
+                alerts::note_alert(k, i, t);
             }
         }
         // The apps' tray icons know best what is unread.

@@ -394,7 +394,7 @@ pub fn follow_icon(k: &mut Key, i: usize, dot: u8, t: i64) {
         }
         2 if k.events[i].is_empty() && !k.cleared[i] && on(&k.s, IDS[i]) => {
             k.events[i].push(t);
-            k.last_alert = t;
+            note_alert(k, i, t);
             k.badged[i] = true;
         }
         2 => k.badged[i] = true,
@@ -420,9 +420,55 @@ pub fn counts(k: &Key, d: &Data) -> [usize; 4] {
     }
     c
 }
-pub fn latest(k: &Key, d: &Data) -> Option<usize> {
+/// How the key shows new mail (the setting `mailStyle`).
+#[derive(Clone, Copy, PartialEq)]
+enum MailStyle {
+    /// Like the messages: a row, flashing, and a tap opens it if it is the newest.
+    Row,
+    /// A row that doesn't flash.
+    Calm,
+    /// No row: a dot in the corner.
+    Dot,
+    /// No row: the number in the corner.
+    Count,
+}
+fn mail_style(k: &Key) -> MailStyle {
+    match opt(&k.s, "mailStyle", "") {
+        "calm" => MailStyle::Calm,
+        "dot" => MailStyle::Dot,
+        "count" => MailStyle::Count,
+        _ => MailStyle::Row,
+    }
+}
+/// Mail that never flashes, and that a tap opens only after the messages.
+fn is_calm(k: &Key, i: usize) -> bool {
+    i == MAIL && mail_style(k) != MailStyle::Row
+}
+/// Mail that has no row, only something in the corner.
+fn in_corner(k: &Key, i: usize) -> bool {
+    i == MAIL && matches!(mail_style(k), MailStyle::Dot | MailStyle::Count)
+}
+/// A new alert has come: flash, unless it is calm mail.
+pub fn note_alert(k: &mut Key, i: usize, t: i64) {
+    if !is_calm(k, i) {
+        k.last_alert = t;
+    }
+}
+fn newest(k: &Key, d: &Data, among: impl Fn(usize) -> bool) -> Option<usize> {
     let c = counts(k, d);
-    (0..4).filter(|&i| c[i] > 0).max_by_key(|&i| if i == UPD { 0 } else { k.events[i].last().copied().unwrap_or(0) })
+    (0..4).filter(|&i| c[i] > 0 && among(i)).max_by_key(|&i| match i {
+        UPD => 0,
+        _ if is_calm(k, i) => 1,
+        _ => k.events[i].last().copied().unwrap_or(0),
+    })
+}
+/// What a tap opens.
+pub fn latest(k: &Key, d: &Data) -> Option<usize> {
+    newest(k, d, |_| true)
+}
+/// The same among those that have a row.
+fn latest_row(k: &Key, d: &Data) -> Option<usize> {
+    newest(k, d, |i| !in_corner(k, i))
 }
 /// An update check started from the key is running (the key says "Checking").
 pub static CHECKING: AtomicBool = AtomicBool::new(false);
@@ -489,7 +535,8 @@ pub fn press(k: &mut Key, d: &mut Data, held: bool) {
     match action {
         "clear" => {
             // GitHub updates are hidden only by a press that can see them.
-            if quiet(k, d) && !github::shown(d).is_empty() {
+            // With mail in the corner, the first press clears only the mail.
+            if quiet(k, d) && latest(k, d).is_none() && !github::shown(d).is_empty() {
                 github::hide(d);
             }
             (0..MSG).for_each(|i| clear(k, i))
@@ -624,7 +671,7 @@ fn run_script(path: &std::path::Path, name: &str) {
 /// Whether the key is in its flashing period after a new alert (it then
 /// alternates every second, so the main loop redraws each second).
 pub fn flashing(k: &Key, d: &Data, t: i64) -> bool {
-    latest(k, d).is_some() && on(&k.s, "pulse") && t - k.last_alert < setting(&k.s, "flashFor", 10)
+    newest(k, d, |i| !is_calm(k, i)).is_some() && on(&k.s, "pulse") && t - k.last_alert < setting(&k.s, "flashFor", 10)
 }
 const OFF_COLOR: &str = "#ff7b7b";
 /// The key's top line; "Alerts" when there is nothing to point out.
@@ -644,45 +691,32 @@ fn status(k: &Key, d: &Data) -> &'static str {
         "Alerts"
     }
 }
-/// The key would only say "Quiet", so GitHub updates may use it. With *Hide
+/// The key would only say "Quiet" (mail in the corner doesn't count), so GitHub updates may use it. With *Hide
 /// empty rows* off it always shows its rows and is never quiet.
 fn quiet(k: &Key, d: &Data) -> bool {
-    on(&k.s, "github") && on_false(&k.s, "hide") && latest(k, d).is_none() && status(k, d) == "Alerts"
+    on(&k.s, "github") && on_false(&k.s, "hide") && latest_row(k, d).is_none() && status(k, d) == "Alerts"
 }
 pub fn draw(k: &Key, d: &Data, t: i64) -> String {
     let c = counts(k, d);
-    let latest = latest(k, d);
+    let latest = latest_row(k, d);
     let names = ["WhatsApp", "Telegram", "Mail", "Cachy"];
     let short = ["WA", "TG", "ML", "OS"];
     let colors = ["#54e6a1", "#59c1ff", "#ffb35c", "#b7a0ff"];
     let mut body = String::new();
-    let mut rows: Vec<_> = IDS
-        .iter()
-        .enumerate()
-        .filter(|(i, id)| on(&k.s, id) && (!on_false(&k.s, "hide") || c[*i] > 0 || is_off(k, d, *i)))
-        .map(|(i, _)| i)
+    let mut rows: Vec<_> = (0..4)
+        .filter(|&i| on(&k.s, IDS[i]))
+        .filter(|&i| is_off(k, d, i) || !in_corner(k, i) && (!on_false(&k.s, "hide") || c[i] > 0))
         .collect();
+    let corner = if c[MAIL] > 0 && in_corner(k, MAIL) { corner(k, c[MAIL], colors[MAIL]) } else { String::new() };
     let checking = CHECKING.load(Ordering::Relaxed);
     let status = status(k, d);
     if rows.is_empty() {
         if quiet(k, d)
             && let Some(face) = github::face(d)
         {
-            return face;
+            return on_top(face, &corner);
         }
-        return card(
-            status,
-            if checking {
-                "Checking"
-            } else if latest.is_none() {
-                "Quiet"
-            } else {
-                "Alerts"
-            },
-            "",
-            "#7cd9cc",
-            false,
-        );
+        return on_top(card(status, if checking { "Checking" } else { "Quiet" }, "", "#7cd9cc", !corner.is_empty()), &corner);
     }
     let layout = opt(&k.s, "layout", "rows");
     if layout == "focus"
@@ -692,10 +726,11 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
     }
     let flash = t % 2 == 0 && flashing(k, d, t);
     let accent = latest.map(|i| colors[i]).unwrap_or(if status == "Not running" { OFF_COLOR } else { "#92a5bd" });
-    body += &txt(72, 21, 15, accent, status);
+    // A long status makes room for the corner.
+    body += &txt(if corner.is_empty() || status.len() < 9 { 72 } else { 60 }, 21, 15, accent, status);
     let h = 114 / rows.len() as i32;
     for (r, i) in rows.iter().copied().enumerate() {
-        let off = c[i] == 0 && is_off(k, d, i);
+        let off = is_off(k, d, i) && (c[i] == 0 || in_corner(k, i));
         let color = if off {
             OFF_COLOR
         } else if c[i] == 0 {
@@ -715,7 +750,7 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
         };
         let opacity = if c[i] == 0 && !off {
             "0.06"
-        } else if flash {
+        } else if flash && !is_calm(k, i) {
             "0.48"
         } else {
             "0.16"
@@ -744,7 +779,21 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
             body += &txt(115, y + height / 2 + 6, vs, "white", &value);
         }
     }
-    wrap(&body)
+    on_top(wrap(&body), &corner)
+}
+/// New mail as a dot or a number in the top right corner.
+fn corner(k: &Key, n: usize, color: &str) -> String {
+    if mail_style(k) == MailStyle::Dot {
+        return format!(r#"<circle cx="127" cy="17" r="8" fill="{color}"/>"#);
+    }
+    let n = if n > 9 { "9+".into() } else { n.to_string() };
+    format!(
+        r##"<circle cx="124" cy="19" r="14" fill="{color}"/><text x="124" y="25" font-size="17" text-anchor="middle" font-family="Noto Sans" font-weight="700" fill="#101825">{n}</text>"##
+    )
+}
+/// Draw something over a finished picture.
+fn on_top(svg: String, extra: &str) -> String {
+    svg.replacen("</svg>", &format!("{extra}</svg>"), 1)
 }
 #[test]
 fn meta_only() {
@@ -988,5 +1037,95 @@ fn github_updates_only_when_quiet() {
     for s in [r#"{"hide": true, "github": false}"#, r#"{"hide": false}"#] {
         k.s = serde_json::from_str(s).unwrap();
         same(&k, &mut d);
+    }
+}
+#[cfg(test)]
+fn mail_key(style: &str, wa: Vec<i64>, mail: Vec<i64>) -> Key {
+    Key { s: serde_json::json!({"hide": true, "github": false, "mailStyle": style}), events: [wa, vec![], mail], ..Default::default() }
+}
+#[test]
+fn calm_mail_never_flashes_and_waits_for_messages() {
+    let d = Data { updates: Some(2), ..Default::default() };
+    for (style, calm) in [("", false), ("calm", true), ("dot", true), ("count", true)] {
+        let mut k = mail_key(style, vec![], vec![]);
+        // Counted from a notification, and from the icon alone.
+        k.events[MAIL].push(100);
+        note_alert(&mut k, MAIL, 100);
+        assert_eq!(flashing(&k, &d, 101), !calm, "{style}");
+        let mut missed = mail_key(style, vec![], vec![]);
+        follow_icon(&mut missed, MAIL, 2, 100);
+        assert_eq!((missed.events[MAIL].len(), flashing(&missed, &d, 101)), (1, !calm), "{style}");
+        // Before the system updates, but after a message, however old.
+        assert_eq!(latest(&k, &d), Some(MAIL));
+        k.events[WA] = vec![50];
+        assert_eq!(latest(&k, &d), Some(if calm { WA } else { MAIL }), "{style}");
+        // A message flashes as ever, and stops when it has been read.
+        note_alert(&mut k, WA, 200);
+        assert!(flashing(&k, &d, 201));
+        k.events[WA].clear();
+        k.events[MAIL] = vec![100];
+        assert_eq!(flashing(&k, &Data::default(), 201), !calm, "{style}");
+    }
+}
+#[test]
+fn mail_in_the_corner() {
+    let _turn = FACE.lock().unwrap();
+    HEALTH.store(1, Ordering::Relaxed);
+    let mut d = Data { updates: Some(0), ..Default::default() };
+    let face = |k: &Key, d: &Data| draw(k, d, 1000);
+    for (style, n, shown) in [("dot", 3, None), ("count", 1, Some(">1<")), ("count", 9, Some(">9<")), ("count", 10, Some(">9+<"))] {
+        let f = face(&mail_key(style, vec![], vec![1; n]), &d);
+        assert!(f.contains(">Quiet<") && !f.contains(">Mail<") && f.contains("<circle"), "{style} {n}");
+        assert!(shown.is_none_or(|s| f.contains(s)), "{style} {n}");
+        // Beside a message, which gets the key to itself.
+        let f = face(&mail_key(style, vec![1], vec![1; n]), &d);
+        assert!(f.contains(">WhatsApp<") && !f.contains(">Mail<") && f.contains("<circle"));
+        assert!(!face(&mail_key(style, vec![1], vec![]), &d).contains("<circle"));
+    }
+    for style in ["", "calm"] {
+        let f = face(&mail_key(style, vec![], vec![1; 12]), &d);
+        assert!(f.contains(">Mail<") && f.contains(">12<") && !f.contains("<circle"));
+    }
+    // MailCraft isn't running: that is still said on its row.
+    d.off[MAIL] = true;
+    assert!(face(&mail_key("dot", vec![], vec![1]), &d).contains(">off<"));
+    d.off[MAIL] = false;
+    // Over the GitHub updates. The first press clears the mail, the next hides them.
+    d.github = vec![github::Update { name: "PCSX2".into(), latest: "2.8".into(), by: "upkeep".into() }];
+    let mut k = mail_key("dot", vec![], vec![1]);
+    k.s["github"] = true.into();
+    let f = face(&k, &d);
+    assert!(f.contains(">PCSX2<") && f.contains("<circle"));
+    press(&mut k, &mut d, true);
+    let f = face(&k, &d);
+    assert!(f.contains(">PCSX2<") && !f.contains("<circle") && d.hidden.is_empty());
+    press(&mut k, &mut d, true);
+    assert!(face(&k, &d).contains(">Quiet<") && !d.hidden.is_empty());
+}
+/// `DECK_TEST_FACES=dir`: write faces with each mail choice, to look at them.
+#[test]
+fn mail_faces() {
+    let _turn = FACE.lock().unwrap();
+    let Ok(dir) = std::env::var("DECK_TEST_FACES") else { return };
+    HEALTH.store(1, Ordering::Relaxed);
+    let github = vec![github::Update { name: "PCSX2".into(), latest: "2.8".into(), by: "upkeep".into() }];
+    for style in ["row", "calm", "dot", "count"] {
+        let mail = |n| vec![1; n];
+        let quiet = Data { updates: Some(0), ..Default::default() };
+        let stale = || Data { updates: Some(3), stale: true, ..Default::default() };
+        let mut framed = mail_key(style, vec![1; 2], mail(12));
+        framed.s["accent"] = "#65e7bd".into();
+        let mut git = mail_key(style, vec![], mail(3));
+        git.s["github"] = true.into();
+        let faces = [
+            ("a", mail_key(style, vec![], mail(3)), quiet),
+            ("b", mail_key(style, vec![1; 2], mail(12)), stale()),
+            ("c", framed, Data { updates: Some(0), ..Default::default() }),
+            ("d", git, Data { updates: Some(0), github: github.clone(), ..Default::default() }),
+            ("e", mail_key(style, vec![], mail(3)), Data { updates: Some(0), stale: true, ..Default::default() }),
+        ];
+        for (name, k, d) in faces {
+            fs::write(format!("{dir}/{style}-{name}.svg"), deck_sdk::style(draw(&k, &d, 1000), &k.s)).unwrap();
+        }
     }
 }

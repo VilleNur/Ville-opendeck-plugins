@@ -104,6 +104,17 @@ It was made for exactly these programs, and other WhatsApp or mail apps don't wo
 
 A tap shows the app with the latest message, starts the updates, or checks for updates when it is quiet. Holding clears the counts. Both can be changed, as can the layout, how long the key flashes, and whether old alerts expire.
 
+**If you get a lot of mail,** choose under *Display* how the key shows it (*New mail*):
+
+| Choice | On the key | Flashes | A tap opens |
+|---|---|---|---|
+| Row, flashing | A row like the others (the default) | Yes | The newest alert, mail or message |
+| Row, no flashing | A row like the others | No | Messages first, then mail |
+| Dot in the corner | A small dot, and otherwise what it would show without mail | No | Messages first, then mail |
+| Number in the corner | The same with the number of new mails, 9+ above nine | No | Messages first, then mail |
+
+The number counts mail notifications since the last time everything was read or the key was cleared, so it can differ from the number of unread mails.
+
 **How it works:** the code is in `dashboard/src/alerts.rs`. It counts desktop notifications from those apps. An app's count clears when its tray icon shows nothing unread: ZapFast's number badge (found by shape; it can come late, so the key waits up to a minute for it), Telegram's icon name (`-attention`), MailCraft's red dot. If the icon shows something unread that the key hasn't counted (the notification was missed, for example while the plugin restarted), the key shows 1 within about 16 seconds, for mail within 15 minutes. MailCraft's icon is a large picture that is slow to read, so the key reads it 3 seconds after MailCraft signals that the icon has changed, 8 seconds after a mail notification, and otherwise only every 15 minutes. Alerts cleared on the key stay away until the messages have been read or a new one comes, also after a restart (kept in `~/.local/state/deckplugins/alerts.json`). If a count stops clearing or clears too early after an app update, check that app's tray icon first. `DECK_TEST_WA`, `DECK_TEST_TG` and `DECK_TEST_MAILDOT` (`0` = nothing unread, `1` = unread) test against the real icons with `cargo test -p dashboard`.
 
 When one of these apps hasn't been running for a minute, the key says **Not running** and shows *off* on its row, also with *Hide empty rows* on. With nothing else waiting, a tap set to *Show latest app* then starts it. This can be turned off in the key's settings, and unticking an app under *Sources* leaves it out. Apps opened from the keys run on their own (`separate_command` in the SDK), so restarting OpenDeck doesn't close them.
