@@ -26,26 +26,29 @@ const BUSY_FOR: i64 = 900;
 pub fn home(p: &str) -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(p)
 }
-/// Upkeep's updates. The command lists others too, which have notifications of their own.
+/// What `upkeep status --json` lists: updates ready to install, and those done by hand.
 fn parse(json: &[u8]) -> Option<Vec<Update>> {
     let v: Value = serde_json::from_slice(json).ok()?;
     let text = |i: &Value, k: &str| i[k].as_str().unwrap_or("").to_string();
-    let items = v["items"].as_array()?.iter().filter(|i| i["by"] == "upkeep");
+    let items = v["ready"].as_array()?.iter().chain(v["manual"].as_array()?);
     Some(items.map(|i| Update { name: text(i, "name"), latest: text(i, "latest") }).collect())
 }
-/// Read the daily check's result in the background. `github-updates status`
-/// doesn't use the network and leaves out what has been installed since.
+/// Ask Upkeep what its last check found. The command doesn't use the network, and
+/// is there only with *Add the upkeep command* on in Upkeep's settings.
+fn read() -> Option<Vec<Update>> {
+    let upkeep = home(".local/bin/upkeep");
+    if !upkeep.exists() {
+        return Some(Vec::new());
+    }
+    let out = Command::new("/usr/bin/timeout").arg("30").arg(upkeep).args(["status", "--json"]).stderr(Stdio::null()).output().ok()?;
+    parse(&out.stdout)
+}
+/// Read the updates now and then, in the background.
 pub fn start() {
     let reader = std::thread::spawn(|| {
         loop {
             if ENABLED.load(Ordering::Relaxed)
-                && let Ok(out) = Command::new("/usr/bin/timeout")
-                    .arg("30")
-                    .arg(home(".local/bin/github-updates"))
-                    .arg("status")
-                    .stderr(Stdio::null())
-                    .output()
-                && let Some(new) = parse(&out.stdout)
+                && let Some(new) = read()
             {
                 let mut old = WAITING.lock().unwrap();
                 if *old != new {
@@ -139,9 +142,11 @@ fn update(name: &str, latest: &str) -> Update {
 }
 #[test]
 fn reads_the_status() {
-    let json = br#"{"checked":"x","count":2,"items":[{"name":"PCSX2","installed":"1","latest":"2","by":"upkeep"},
-        {"name":"Fancy Tasks NG","installed":"a","latest":"b","by":"fancy"}],"failed":[]}"#;
-    assert_eq!(parse(json), Some(vec![update("PCSX2", "2")]));
+    let json = br#"{"version":"0.1.12","counts":{"apps":4},"ready":[{"key":"pcsx2","name":"PCSX2","installed":"1","latest":"2"}],
+        "manual":[{"key":"yorae","name":"Yorae","installed":"1.0","latest":"1.1","detail":"x"}],
+        "held":[{"key":"fd","name":"fd","installed":"1","latest":"2"}],"failing":[]}"#;
+    assert_eq!(parse(json), Some(vec![update("PCSX2", "2"), update("Yorae", "1.1")]));
+    assert_eq!(parse(br#"{"ready":[],"manual":[]}"#), Some(vec![]));
     // A failed read must not look like "no updates".
     assert_eq!(parse(b""), None);
     assert_eq!(parse(b"{}"), None);
