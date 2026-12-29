@@ -1,5 +1,4 @@
-//! Updates for software from GitHub (Upkeep's apps and the Fancy Tasks NG
-//! taskbar), shown only on a key that would otherwise say "Quiet".
+//! Updates waiting in Upkeep, shown only on a key that would otherwise say "Quiet".
 use super::*;
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -10,8 +9,6 @@ use std::thread::Thread;
 pub struct Update {
     pub name: String,
     pub latest: String,
-    /// "upkeep", or "fancy" for the taskbar.
-    pub by: String,
 }
 impl Update {
     fn id(&self) -> String {
@@ -21,7 +18,7 @@ impl Update {
 static WAITING: Mutex<Vec<Update>> = Mutex::new(Vec::new());
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static READER: OnceLock<Thread> = OnceLock::new();
-/// Until when to look often, because an updater was opened from the key.
+/// Until when to look often, because Upkeep was opened from the key.
 static BUSY_UNTIL: AtomicI64 = AtomicI64::new(0);
 const EVERY: Duration = Duration::from_secs(300);
 const EVERY_BUSY: Duration = Duration::from_secs(15);
@@ -29,10 +26,12 @@ const BUSY_FOR: i64 = 900;
 pub fn home(p: &str) -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(p)
 }
+/// Upkeep's updates. The command lists others too, which have notifications of their own.
 fn parse(json: &[u8]) -> Option<Vec<Update>> {
     let v: Value = serde_json::from_slice(json).ok()?;
     let text = |i: &Value, k: &str| i[k].as_str().unwrap_or("").to_string();
-    Some(v["items"].as_array()?.iter().map(|i| Update { name: text(i, "name"), latest: text(i, "latest"), by: text(i, "by") }).collect())
+    let items = v["items"].as_array()?.iter().filter(|i| i["by"] == "upkeep");
+    Some(items.map(|i| Update { name: text(i, "name"), latest: text(i, "latest") }).collect())
 }
 /// Read the daily check's result in the background. `github-updates status`
 /// doesn't use the network and leaves out what has been installed since.
@@ -83,32 +82,25 @@ pub fn hide(d: &mut Data) {
     d.hidden = d.github.iter().map(Update::id).collect();
     super::save(d);
 }
-/// Upkeep's window while any of its apps wait, otherwise the taskbar's own
-/// updater, which shows the changes and asks first.
-fn command(d: &Data) -> Vec<String> {
-    let path = |p: &str| home(p).to_string_lossy().into_owned();
-    if shown(d).iter().any(|u| u.by == "upkeep") {
-        let app = path(".local/share/dev.afk.upkeep/stable");
-        vec!["sh".into(), format!("{app}/upkeep-start.sh"), app]
-    } else {
-        vec!["konsole".into(), "--hold".into(), "-e".into(), path(".local/bin/fancytasks-ng"), "update".into()]
-    }
-}
-pub fn open(d: &Data) {
-    let cmd = command(d);
-    if let Ok(mut child) =
-        deck_sdk::separate_command(&cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+/// Open Upkeep's window.
+pub fn open() {
+    let app = home(".local/share/dev.afk.upkeep/stable");
+    if let Ok(mut child) = deck_sdk::separate_command("sh")
+        .arg(app.join("upkeep-start.sh"))
+        .arg(&app)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
     {
         std::thread::spawn(move || {
             let _ = child.wait();
         });
     }
-    if cmd[0] == "sh" {
-        std::thread::spawn(|| {
-            std::thread::sleep(Duration::from_millis(1500));
-            alerts::raise_window("upkeep", &[]);
-        });
-    }
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(1500));
+        alerts::raise_window("upkeep", &[]);
+    });
     BUSY_UNTIL.store(Timestamp::now().as_second() + BUSY_FOR, Ordering::Relaxed);
     look_again();
 }
@@ -126,16 +118,13 @@ fn lines(name: &str) -> Vec<&str> {
 pub fn face(d: &Data) -> Option<String> {
     const COLOR: &str = "#9fb0c8";
     let shown = shown(d);
-    let (upkeep, bar): (Vec<_>, Vec<_>) = shown.into_iter().partition(|u| u.by == "upkeep");
-    let (title, big, detail) = match upkeep[..] {
-        [] if bar.is_empty() => return None,
-        [] => ("Update", "Taskbar".to_string(), "new version".to_string()),
-        [one] => ("Upkeep", one.name.clone(), one.latest.clone()),
-        _ => ("Upkeep", upkeep.len().to_string(), "updates".to_string()),
+    let (big, detail) = match shown[..] {
+        [] => return None,
+        [one] => (one.name.clone(), one.latest.clone()),
+        _ => (shown.len().to_string(), "updates".to_string()),
     };
-    let detail = if !upkeep.is_empty() && !bar.is_empty() { "+ taskbar".into() } else { detail };
     let mut b = format!(r#"<rect x="3" y="4" width="138" height="136" rx="12" fill="{COLOR}" opacity="0.08"/>"#);
-    b += &fit(33, 17, COLOR, title);
+    b += &fit(33, 17, COLOR, "Upkeep");
     let l = lines(&big);
     let first = if l.len() > 1 { 71 } else { 86 };
     for (i, part) in l.iter().enumerate() {
@@ -145,30 +134,26 @@ pub fn face(d: &Data) -> Option<String> {
     Some(wrap(&b))
 }
 #[cfg(test)]
-fn update(name: &str, latest: &str, by: &str) -> Update {
-    Update { name: name.into(), latest: latest.into(), by: by.into() }
+fn update(name: &str, latest: &str) -> Update {
+    Update { name: name.into(), latest: latest.into() }
 }
 #[test]
 fn reads_the_status() {
-    let json = br#"{"checked":"x","count":1,"items":[{"name":"PCSX2","installed":"1","latest":"2","by":"upkeep"}],"failed":[]}"#;
-    assert_eq!(parse(json), Some(vec![update("PCSX2", "2", "upkeep")]));
+    let json = br#"{"checked":"x","count":2,"items":[{"name":"PCSX2","installed":"1","latest":"2","by":"upkeep"},
+        {"name":"Fancy Tasks NG","installed":"a","latest":"b","by":"fancy"}],"failed":[]}"#;
+    assert_eq!(parse(json), Some(vec![update("PCSX2", "2")]));
     // A failed read must not look like "no updates".
     assert_eq!(parse(b""), None);
     assert_eq!(parse(b"{}"), None);
 }
 #[test]
-fn faces_and_what_a_tap_opens() {
-    let bar = update("Fancy Tasks NG", "abc", "fancy");
+fn faces() {
     let mut d = Data::default();
     assert!(face(&d).is_none());
-    d.github = vec![bar.clone()];
-    assert!(face(&d).unwrap().contains(">Taskbar<"));
-    assert_eq!(command(&d)[0], "konsole");
-    d.github = vec![update("PCSX2", "2.8", "upkeep"), bar];
+    d.github = vec![update("PCSX2", "2.8")];
     let f = face(&d).unwrap();
-    assert!(f.contains(">PCSX2<") && f.contains(">+ taskbar<"));
-    assert_eq!(command(&d)[0], "sh");
-    d.github = vec![update("PCSX2", "2.8", "upkeep"), update("Yorae", "1.1", "upkeep")];
+    assert!(f.contains(">PCSX2<") && f.contains(">2.8<"));
+    d.github = vec![update("PCSX2", "2.8"), update("Yorae", "1.1")];
     let f = face(&d).unwrap();
     assert!(f.contains(">2<") && f.contains(">updates<"));
     // Hidden ones stay away; a newer version of one comes back alone.

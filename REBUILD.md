@@ -14,7 +14,7 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 - **Countdown timer:** tap starts 5 minutes and adds 5 more, hold cancels, hold with no timer rings at the next :00, only a faint symbol when no timer is set, everything adjustable in its settings. It stores the end time in a file, not in the key's settings, because an open settings page would overwrite it.
 - **Boss timer:** a clock that turns bright 3 minutes before every full hour, redder each minute, and back to a clock at :03. Hold starts The First Descendant, or switches to it.
 - **System monitor:** like Windows Task Manager on one dial; every page can be switched off.
-- **Alerts:** WhatsApp, Telegram, mail and system updates on one key. Press shows that app or starts the update, or checks for updates when quiet. It also shows when one of the apps isn't running. Upkeep and taskbar updates appear only in place of *Quiet* (a light reminder that never changes the key otherwise).
+- **Alerts:** WhatsApp, Telegram, mail and system updates on one key. Press shows that app or starts the update, or checks for updates when quiet. It also shows when one of the apps isn't running. Upkeep updates appear only in place of *Quiet* (a light reminder that never changes the key otherwise).
 
 ## Decisions
 
@@ -29,7 +29,8 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 | Messages are only counted, never read or shown | Privacy |
 | MailCraft's icon is read when it signals a change (`NewIcon`), with a check every 15 minutes in case a signal was missed | Mail isn't urgent, and the notification shows new mail anyway. The other two icons cost little and are still read every 4 or 16 s |
 | *New mail* can be a row without flashing, or a dot or number in the corner; the default is the flashing row. Such mail comes after messages for a tap, but before system updates | Frequent mail kept the key flashing and took the tap from messages. A limit on how often it flashes was left out: still a distraction, and one more setting. Filtering by sender would mean reading the mail notifications, which the key promises not to do |
-| With mail in the corner over the GitHub updates, clearing takes two presses: the mail first, then the updates | Hidden updates stay away until a newer version, too much for someone who only wanted the dot gone |
+| With mail in the corner over the Upkeep updates, clearing takes two presses: the mail first, then the updates | Hidden updates stay away until a newer version, too much for someone who only wanted the dot gone |
+| The alerts key shows Upkeep's updates only, no longer those of the Fancy Tasks NG taskbar | They have a desktop notification of their own, with a button, and few people know what "taskbar" meant there |
 | Apps start outside OpenDeck (`separate_command`) | Restarting OpenDeck would close them, or stop an update halfway |
 | Warnings sends the tag (ETag) of the feed it has, and FMI answers 304 with no data if nothing is new. The whole feed (390 KB) is still downloaded once an hour, and after a failure | Most checks then download nothing. The full downloads make sure that a wrong "nothing new" can't hide a warning for long |
 | Warnings keeps the last good forecast for 2 hours when downloads fail, marked as stale, also while no key shows it | One failed download made a known risk such as thunder disappear from the key, and so did a change of deck page during an outage |

@@ -566,7 +566,7 @@ pub fn press(k: &mut Key, d: &mut Data, held: bool) {
                 // Nothing waiting, but an app that should be running isn't: start it.
                 show_app(i);
             } else if action == "latest" && quiet(k, d) && !github::shown(d).is_empty() {
-                github::open(d);
+                github::open();
             } else if action == "latest" && on(&k.s, "updates") {
                 // Nothing waiting: look for new updates instead.
                 check_updates();
@@ -1003,7 +1003,7 @@ fn off_face() {
 fn github_updates_only_when_quiet() {
     let _turn = FACE.lock().unwrap();
     HEALTH.store(1, Ordering::Relaxed);
-    let github = vec![github::Update { name: "PCSX2".into(), latest: "2.8".into(), by: "upkeep".into() }];
+    let github = vec![github::Update { name: "PCSX2".into(), latest: "2.8".into() }];
     let mut d = Data { updates: Some(0), github, ..Default::default() };
     let mut k = Key { s: serde_json::json!({"hide": true}), ..Default::default() };
     let shows = |k: &Key, d: &Data| draw(k, d, 1).contains(">PCSX2<");
@@ -1089,7 +1089,7 @@ fn mail_in_the_corner() {
     assert!(face(&mail_key("dot", vec![], vec![1]), &d).contains(">off<"));
     d.off[MAIL] = false;
     // Over the GitHub updates. The first press clears the mail, the next hides them.
-    d.github = vec![github::Update { name: "PCSX2".into(), latest: "2.8".into(), by: "upkeep".into() }];
+    d.github = vec![github::Update { name: "PCSX2".into(), latest: "2.8".into() }];
     let mut k = mail_key("dot", vec![], vec![1]);
     k.s["github"] = true.into();
     let f = face(&k, &d);
@@ -1106,7 +1106,7 @@ fn mail_faces() {
     let _turn = FACE.lock().unwrap();
     let Ok(dir) = std::env::var("DECK_TEST_FACES") else { return };
     HEALTH.store(1, Ordering::Relaxed);
-    let github = vec![github::Update { name: "PCSX2".into(), latest: "2.8".into(), by: "upkeep".into() }];
+    let github = vec![github::Update { name: "PCSX2".into(), latest: "2.8".into() }];
     for style in ["row", "calm", "dot", "count"] {
         let mail = |n| vec![1; n];
         let quiet = Data { updates: Some(0), ..Default::default() };
