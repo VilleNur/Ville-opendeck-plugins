@@ -95,12 +95,12 @@ One key for "is there anything new?". It counts new messages from three apps and
 
 | Row | Counts | From |
 |---|---|---|
-| WhatsApp | New messages | ZapFast, a WhatsApp app for Linux |
-| Telegram | New messages | Telegram Desktop |
-| Mail | New mail | MailCraft |
-| Updates | Waiting system updates | Arch-Update (Cachy-Update on CachyOS) |
+| WhatsApp | New messages | [ZapFast](https://github.com/crmne/zapfast), a WhatsApp app for Linux |
+| Telegram | New messages | [Telegram Desktop](https://desktop.telegram.org/) |
+| Mail | New mail | [MailCraft](https://github.com/UCSLabs/mailcraft) |
+| Updates | Waiting system updates | [Arch-Update](https://github.com/Antiz96/arch-update) ([Cachy-Update](https://github.com/CachyOS/cachy-update) on CachyOS) |
 
-It was made for exactly these programs, and other WhatsApp or mail apps don't work with it. Untick the ones you don't use under *Sources*. When nothing waits, the key says **Quiet**.
+These are other people's projects, and have nothing to do with this one. The key was made for exactly these programs, and other WhatsApp or mail apps don't work with it. Untick the ones you don't use under *Sources*. When nothing waits, the key says **Quiet**.
 
 A tap shows the app with the latest message, starts the updates, or checks for updates when it is quiet. Holding clears the counts. Both can be changed, as can the layout, how long the key flashes, and whether old alerts expire.
 
@@ -119,7 +119,7 @@ The number counts mail notifications since the last time everything was read or 
 
 When one of these apps hasn't been running for a minute, the key says **Not running** and shows *off* on its row, also with *Hide empty rows* on. With nothing else waiting, a tap set to *Show latest app* then starts it. This can be turned off in the key's settings, and unticking an app under *Sources* leaves it out. Apps opened from the keys run on their own (`separate_command` in the SDK), so restarting OpenDeck doesn't close them.
 
-When the key would only say *Quiet*, it can show the app updates waiting in Upkeep instead (`dashboard/src/github.rs`). This needs a command of the author's own, `github-updates`, that isn't published; without it the key leaves them out. The card is grey and never flashes. A tap set to *Show latest app* opens Upkeep; nothing is installed without asking. Clearing alerts hides these updates until a newer version comes (kept in `~/.local/state/deckplugins/alerts.json`). It needs *Hide empty rows* and can be turned off under *Sources*. The key asks `github-updates status` (no network) every 5 minutes, and every 15 seconds for a quarter of an hour after a tap.
+When the key would only say *Quiet*, it can show the app updates waiting in [Upkeep](https://github.com/lcestou/upkeep) instead (`dashboard/src/github.rs`). This needs a command of the author's own, `github-updates`, that isn't published; without it the key leaves them out. The card is grey and never flashes. A tap set to *Show latest app* opens Upkeep; nothing is installed without asking. Clearing alerts hides these updates until a newer version comes (kept in `~/.local/state/deckplugins/alerts.json`). It needs *Hide empty rows* and can be turned off under *Sources*. The key asks `github-updates status` (no network) every 5 minutes, and every 15 seconds for a quarter of an hour after a tap.
 
 ## Volume
 
