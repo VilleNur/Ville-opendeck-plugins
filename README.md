@@ -44,7 +44,7 @@ The script does the following:
 4. Turns on a small check that restarts a plugin if it stops (see *Health check*).
 5. Asks the running OpenDeck to load the plugins with `opendeck --reload-plugin <id>`. This does not restart OpenDeck.
 
-OpenDeck's **action list** only refreshes when OpenDeck restarts or when a plugin is installed through the Plugin Manager. To make the new actions appear in the list, do one of these:
+All the keys and dials are in OpenDeck's **action list** under *Ville's plugins*. The list only refreshes when OpenDeck restarts or when a plugin is installed through the Plugin Manager. To make the new actions appear in the list, do one of these:
 
 - Restart OpenDeck, or
 - Open the **Plugin Manager**, choose **Install from file** and pick the files in `dist/`.
@@ -123,7 +123,7 @@ When the key would only say *Quiet*, it can show the app updates waiting in [Upk
 
 ## Volume
 
-The main one controls the app you are looking at: click a game and the dial turns the game, click the browser and it turns the browser. The *Volume* category has three actions. All of them work on a dial or a key. If you turn a dial while it is pressed, only the turn counts: letting go is then not a press or a hold.
+The main one controls the app you are looking at: click a game and the dial turns the game, click the browser and it turns the browser. It has three actions. All of them work on a dial or a key. If you turn a dial while it is pressed, only the turn counts: letting go is then not a press or a hold.
 
 ### Focused App Volume
 
@@ -170,7 +170,7 @@ Each start loads the KWin script under a new name, such as `deckplugins-activevo
 
 ## Weather
 
-Drag **Weather** (category *Weather and Warnings*) onto a key and/or a dial.
+Drag **Weather** onto a key and/or a dial.
 
 **Key:** press to cycle through the views. Hold to refresh now, or to open the forecast (yr.no) or the official warnings.
 
@@ -220,7 +220,7 @@ When several keys or dials share a location they share one download. If a refres
 
 ## Weather Warnings
 
-Drag **Weather Warnings** (category *Weather and Warnings*) onto a key. It shows official warnings for one place. If you have already chosen a place for a weather key, it takes that one; otherwise it says *Choose place* until you search for a town in its settings. The town decides the source:
+Drag **Weather Warnings** onto a key. It shows official warnings for one place. If you have already chosen a place for a weather key, it takes that one; otherwise it says *Choose place* until you search for a town in its settings. The town decides the source:
 
 | Where | Source | On the key |
 |---|---|---|

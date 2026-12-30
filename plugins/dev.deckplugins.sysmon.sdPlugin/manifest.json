@@ -2,14 +2,13 @@
 	"Name": "System Monitor",
 	"Description": "CPU, GPU, VRAM, RAM, network, disk, temperatures, top apps and device batteries with live graphs. Pages can be switched off.",
 	"Author": "Ville",
-	"Version": "1.0.3",
+	"Version": "1.0.4",
 	"CodePaths": {
 		"x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-sysmon"
 	},
 	"CodePathLin": "x86_64-unknown-linux-gnu/bin/opendeck-sysmon",
 	"Icon": "icons/plugin",
-	"CategoryIcon": "icons/plugin",
-	"Category": "System Monitor",
+	"Category": "Ville's plugins",
 	"SDKVersion": 2,
 	"OS": [
 		{

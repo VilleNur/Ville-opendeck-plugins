@@ -2,14 +2,13 @@
   "Name": "Message & Update Alerts",
   "Description": "Desktop notification counters and Cachy-Update status.",
   "Author": "Ville",
-  "Version": "1.3.3",
+  "Version": "1.3.4",
   "CodePaths": {
     "x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-dashboard"
   },
   "CodePathLin": "x86_64-unknown-linux-gnu/bin/opendeck-dashboard",
   "Icon": "icons/plugin",
-  "CategoryIcon": "icons/plugin",
-  "Category": "Message & Update Alerts",
+  "Category": "Ville's plugins",
   "SDKVersion": 2,
   "OS": [
     {
