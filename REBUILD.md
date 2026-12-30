@@ -22,7 +22,7 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 |---|---|
 | Rust, one small program per plugin | Light, and one that crashes doesn't take the others with it |
 | Weather and warnings are one plugin with two actions (since 2.0) | Asked for. They share the place, the forecasts and the warnings, so the place is asked once and a weather key can mark a warning. If either half crashes the whole program ends, so that `deck-health` notices |
-| Next Class moved to the TodayClasses repository (2026-12-28) | It shows nothing without that program. It still builds with the `sdk/` here, so build it too after changing the SDK. `deck-health` skips it where it isn't installed |
+| Next Class moved to the TodayClasses repository (2026-12-28) | It shows nothing without that program. It and MelvorDeck get `sdk/` from this repository on GitHub, each in the exact version named in its `Cargo.toml` (since 2026-12-30). So a change here reaches them only when that is changed, and published commits must never be rewritten or removed. `deck-health` skips it where it isn't installed |
 | Weather and Warnings have no default place. The place chosen last is kept in the plugin's global settings and copied into keys that have none | A built-in city is wrong for everyone else, and a key showing the wrong city looks right. Asking on every key would be tiresome. Copied, not looked up, so moving one key doesn't move the others |
 | Large, bold, nearly white text; little of it | Small grey text can't be read on the device |
 | Alerts clear when the app's tray icon shows nothing unread | They then clear however the message was read, also on the phone |
