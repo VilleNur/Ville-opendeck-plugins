@@ -28,7 +28,21 @@ They are tested on one computer: Arch Linux (CachyOS), OpenDeck 2.14 from a norm
 
 ## Install
 
-You need OpenDeck, a recent Rust (tested with 1.101), `bsdtar`, `curl`, and `pactl` (from `libpulse`, works with pipewire-pulse). Focus tracking needs KDE Plasma (KWin).
+You need OpenDeck, `curl`, and `pactl` (from `libpulse`, works with pipewire-pulse). Focus tracking needs KDE Plasma (KWin). There are two ways to install:
+
+| | Ready-made | From source |
+|---|---|---|
+| What you get | Only the plugins you choose | All six, and the [health check](#health-check) |
+| Needs also | A 64-bit Intel or AMD computer with glibc 2.39 or newer, such as Ubuntu 24.04, Debian 13 or Fedora 40 | A recent Rust (tested with 1.101), `bsdtar` and Python 3 |
+
+### Ready-made
+
+1. Download the plugins you want from the [latest release](https://github.com/VilleNur/Ville-opendeck-plugins/releases/latest). Each `.streamDeckPlugin` file is one plugin.
+2. In OpenDeck, open the **Plugin Manager**, choose **Install from file** and pick the file.
+
+They are then in the action list under *Ville's plugins*. To update, install the newer file the same way: your keys and settings stay. GitHub builds the files from the code here, with `package.py`.
+
+### From source
 
 ```bash
 git clone https://github.com/VilleNur/Ville-opendeck-plugins.git
@@ -59,7 +73,7 @@ If OpenDeck or the health check doesn't accept something, the script says so and
 
 **To go back to an older version:** `git checkout <commit>` and run `./install.sh` again. Settings and saved timers work with both.
 
-The script installs all six. To keep only some, delete the folders of the others from `~/.config/opendeck/plugins/` afterwards and restart OpenDeck. The next `./install.sh` brings them back.
+The script installs all six. To keep only some, use the ready-made files, or delete the folders of the others from `~/.config/opendeck/plugins/` afterwards and restart OpenDeck. The next `./install.sh` brings them back.
 
 **To uninstall:** remove the plugins in OpenDeck's Plugin Manager, and run `systemctl --user disable --now deck-health.timer`. The health check's files stay until you delete them: `~/.local/lib/opendeck/deck-health`, and `deck-health.service` and `deck-health.timer` in `~/.config/systemd/user/`. What the plugins saved is in `~/.local/state/deckplugins/` and `~/.cache/deck-weather/`, or under `XDG_STATE_HOME` and `XDG_CACHE_HOME` if you use those.
 

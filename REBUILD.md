@@ -79,6 +79,8 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 | `jiff` for times and `zbus` 6 for D-Bus (2026-12-28) | `chrono`, `zvariant`, `zvariant_derive` and `zbus_names` are no longer maintained. `jiff` gave the same times as `chrono` over 2024–2031 in seven time zones. It doesn't read year 9999, which some services use for "no end": `api::timestamp` does |
 | `resvg` stays at 0.47 | From 0.49 it draws many app icons without their gradients. The unmaintained `rustybuzz` and `ttf-parser` are only in `tools/fakedeck`, through OpenDeck's own strip renderer, and in no plugin |
 | `install.sh` replaces all six plugins or none | It used to delete the old folder before copying the new one. Now all are built and checked first, then swapped by renaming, and put back if one fails |
+| Ready-made files for each release (2026-12-30): `package.py` makes one `.streamDeckPlugin` for each plugin, with the licences of its libraries | Asked for. Without them everyone needs Rust and gets all six. The health check stays with `install.sh`, as OpenDeck installs only plugins |
+| GitHub builds those files on Ubuntu 24.04 (`packages.yml`, started by hand), but doesn't publish them | Built on Arch, Volume needs glibc 2.43 (`acosf`, `atan2f`) and doesn't start on Ubuntu 24.04 or Debian 13. The workflow can only read, so the files are checked before anyone else gets them |
 | KWin scripts are written only to `XDG_RUNTIME_DIR` | Anyone can write to /tmp, and KWin runs what is in the file |
 | The forecast's position has three decimals, the others two | Two are enough for rain and warnings. Open-Meteo corrects for height, and in the mountains 1 km is several degrees |
 | Forecast files are named by a hash and lose their position; older than a day are removed | The names used to have the coordinates. A hash can be guessed by trying places, so the folder is also closed to others |
@@ -130,5 +132,6 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 4. Volume: focus a browser with sound playing, reload the plugin, and see that it still follows the focus.
 5. Alerts: send a real message, read it on the phone, and see the key clear.
 6. Start an app from the key, restart OpenDeck, and see that the app stays open.
+7. `./package.py --local`, and see that all six files are made.
 
 The layout and each key's settings are in `~/.config/opendeck`, not here.
