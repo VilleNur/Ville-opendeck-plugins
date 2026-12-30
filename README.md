@@ -59,17 +59,17 @@ If OpenDeck or the health check doesn't accept something, the script says so and
 
 **To go back to an older version:** `git checkout <commit>` and run `./install.sh` again. Settings and saved timers work with both.
 
-The script installs all six. To keep only some, delete the folders of the others from `~/.config/opendeck/plugins/` afterwards and restart OpenDeck.
+The script installs all six. To keep only some, delete the folders of the others from `~/.config/opendeck/plugins/` afterwards and restart OpenDeck. The next `./install.sh` brings them back.
 
-**To uninstall:** remove the plugins in OpenDeck's Plugin Manager, and run `systemctl --user disable --now deck-health.timer`. What they saved is in `~/.local/state/deckplugins/` and `~/.cache/deck-weather/`, or under `XDG_STATE_HOME` and `XDG_CACHE_HOME` if you use those.
+**To uninstall:** remove the plugins in OpenDeck's Plugin Manager, and run `systemctl --user disable --now deck-health.timer`. The health check's files stay until you delete them: `~/.local/lib/opendeck/deck-health`, and `deck-health.service` and `deck-health.timer` in `~/.config/systemd/user/`. What the plugins saved is in `~/.local/state/deckplugins/` and `~/.cache/deck-weather/`, or under `XDG_STATE_HOME` and `XDG_CACHE_HOME` if you use those.
 
 OpenDeck keeps your layout and each key's settings in `~/.config/opendeck/`, not here. Back that folder up separately.
 
 ## Privacy
 
-Only the weather plugin uses the internet. It sends the position of the town you chose, and what you type into the town search, to [Open-Meteo](https://open-meteo.com/). In and around the Nordic countries the position also goes to MET Norway for the rain radar. For warnings, Bright Sky (Germany), MET Norway, the NWS (USA) and ECCC (Canada) get it too. FMI is told nothing about your place, and MeteoAlarm only the country. Like any website, they see your IP address. The position is rounded: to about 100 m for the forecast, because Open-Meteo corrects the temperature for the height of the ground, and to about 1 km for the others.
+Only the weather plugin goes online by itself. It sends the position of the town you chose, and what you type into the town search, to [Open-Meteo](https://open-meteo.com/). In and around the Nordic countries the position also goes to MET Norway for the rain radar. For warnings, Bright Sky (Germany), MET Norway, the NWS (USA) and ECCC (Canada) get it too. FMI is told nothing about your place, and MeteoAlarm only the country. Like any website, they see your IP address. The position is rounded: to about 100 m for the forecast, because Open-Meteo corrects the temperature for the height of the ground, and to about 1 km for the others.
 
-The other five send nothing anywhere. The alerts key sees notifications arrive, but only looks at which app sent them. The volume plugin sees which window has focus, and keeps that to itself. There are no statistics and no reports to the author.
+The other five send nothing about you anywhere. When the alerts key checks for updates, it starts Arch-Update's own check, which asks your system's package servers. The key sees notifications arrive, but only looks at which app sent them. The volume plugin sees which window has focus, and keeps that to itself. There are no statistics and no reports to the author.
 
 **What stays on your computer:**
 
@@ -123,7 +123,7 @@ When the key would only say *Quiet*, it can show the app updates waiting in [Upk
 
 ## Volume
 
-The main one controls the app you are looking at: click a game and the dial turns the game, click the browser and it turns the browser. It has three actions. All of them work on a dial or a key. If you turn a dial while it is pressed, only the turn counts: letting go is then not a press or a hold.
+The plugin has three actions. The main one controls the app you are looking at: click a game and the dial turns the game, click the browser and it turns the browser. All three work on a dial or a key. If you turn a dial while it is pressed, only the turn counts: letting go is then not a press or a hold.
 
 ### Focused App Volume
 
@@ -186,8 +186,6 @@ A new key has the first four, with both pages of *Coming weather*.
 
 In *Coming weather* the hours are full ones, the nearest to the time you choose. An hour has a temperature and the chance of precipitation, a day its high, low and amount. The names of days have a colour of their own, which you can change. *Next change* is the next real one within 12 hours (or 6 or 24): rain, snow, fog or thunder that comes or goes, or a clear sky that clouds over. With one or two columns, the bottom line says how much falls and until when ("4 mm till 01:00"), when it is dry ("Dry 15:30–18:00"), or the minutes until it starts. *Same for 12 h* means that nothing changes.
 
-Keys from before 2.6 switch to the new views by themselves: *In 3, 6 and 9 hours*, *Next 3 days*, *Now and the next change*, *Today* and *Tomorrow* become pages of *Coming weather* with the same columns.
-
 In the settings, untick the views you don't want and put the others in your own order with the arrows. The key can also change views by itself, or go back to the first one after a while.
 
 **Dial:**
@@ -243,9 +241,7 @@ Warnings are checked every 5 minutes (after a failure in 5 seconds, then less an
 - **Current warnings** in the settings lists what the key shows now, each with its full original text, area, source and time of issue. The key itself may shorten the names. Warnings of the same kind and level that follow each other, such as one for each day, are one card.
 - *Stale* means the last fetch failed and older warnings are shown. *Offline* means there is nothing to show. *Incomplete* means a warning may be missing: an entry could not be read, or a warning names an area the plugin doesn't recognise. The plugin's log then names the area. Estonia, Latvia, Luxembourg, Sweden, Switzerland and a few others are not in MeteoAlarm's area table. Warnings there show when they come with an outline, as they do in Sweden and Estonia, and otherwise make the key say *Incomplete*.
 
-**Updating from a version before 2.0:** the warnings key was a plugin of its own, *Finnish Weather Warnings*. Install this version, add the **Weather Warnings** key from *Weather and Warnings*, and remove the old plugin.
-
-**MeteoAlarm's map of areas:** its warnings name most areas only by a code. The first time you choose a place in one of the 28 countries where that matters, the plugin downloads MeteoAlarm's own file of the areas (31 MB, from [its GitLab page](https://gitlab.com/meteoalarm-pm-group/documents)). It keeps a simplified copy (0.5 MB) in `~/.cache/deck-weather/`. Until that is done the key says *Loading*, and if it fails, *Incomplete* while the country has warnings. The plugin looks for a newer file once a month, and once a day while a warning has an unknown code. Finland, Germany, Norway, the USA and Canada never need it for a town you searched for.
+**MeteoAlarm's map of areas:** its warnings name most areas only by a code. The first time you choose a place in one of the 30 countries where that matters, the plugin downloads MeteoAlarm's own file of the areas (31 MB, from [its GitLab page](https://gitlab.com/meteoalarm-pm-group/documents)). It keeps a simplified copy (0.5 MB) in `~/.cache/deck-weather/`. Until that is done the key says *Loading*, and if it fails, *Incomplete* while the country has warnings. The plugin looks for a newer file once a month, and once a day while a warning has an unknown code. Finland, Germany, Norway, the USA and Canada never need it for a town you searched for.
 
 The code is in `weather/src`: `feeds.rs` (the sources), `emma.rs` (MeteoAlarm's areas), `warnings.rs` and `panels.rs` (the key), `risks.rs` (forecast risks), `radar.rs` (the radar for the nowcast), `home.rs` (the place chosen last) and `web.rs` (downloads, with `curl`). The two settings pages share `pi/common.js`. One table needs care: `municipalities.rs` lists which region each Finnish municipality belongs to. Compare it with the table named in the file when municipalities merge or move to another region, always on 1 January. A new number makes the key say *Incomplete*, but a move is not noticed. Neither happens in 2027.
 
