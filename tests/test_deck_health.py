@@ -108,6 +108,35 @@ class Processes(unittest.TestCase):
         with mock.patch.object(health.subprocess, 'run', side_effect=FileNotFoundError):
             self.assertIsNone(health.opendeck_pid())
 
+    def opendeck_pid(self, answer, code=0):
+        with mock.patch.object(health.subprocess, 'run', return_value=subprocess.CompletedProcess([], code, answer, '')):
+            return health.opendeck_pid()
+
+    def test_opendeck_that_restarted_itself(self):
+        with tempfile.TemporaryDirectory(prefix='a b ') as d:
+            group = Path(d) / 'app.slice/opendeck'
+            group.mkdir(parents=True)
+            exe = Path(d) / 'opendeck'
+            exe.symlink_to('/usr/bin/sleep')
+            other, p = subprocess.Popen(['/usr/bin/sleep', '20']), subprocess.Popen([str(exe), '20'])
+            try:
+                with mock.patch.object(health, 'CGROUPS', Path(d)):
+                    answer = 'MainPID=0\nControlGroup=/app.slice/opendeck\n'
+                    self.assertIsNone(self.opendeck_pid(answer))  # no list of processes
+                    (group / 'cgroup.procs').write_text(f'{other.pid}\n999999999\n')
+                    self.assertIsNone(self.opendeck_pid(answer))  # only a plugin is left
+                    (group / 'cgroup.procs').write_text(f'{other.pid}\n999999999\n{p.pid}\n')
+                    self.assertEqual(self.opendeck_pid(answer), str(p.pid))
+            finally:
+                for x in other, p:
+                    x.kill(), x.wait()
+
+    def test_opendeck_that_systemd_knows_or_does_not(self):
+        self.assertEqual(self.opendeck_pid('MainPID=42\nControlGroup=/x\n'), '42')
+        self.assertIsNone(self.opendeck_pid('MainPID=0\nControlGroup=\n'))
+        self.assertIsNone(self.opendeck_pid(''))
+        self.assertIsNone(self.opendeck_pid('MainPID=42\n', 1))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -4,6 +4,7 @@ import json, os, subprocess, time
 from pathlib import Path
 
 UNIT = 'app-opendeck@autostart.service'
+CGROUPS = Path('/sys/fs/cgroup')
 # nextclass is from another project (Turku Classes). Any that isn't installed is left out.
 NAMES = ('activevolume', 'sysmon', 'weather', 'nextclass', 'bosstimer', 'timer', 'dashboard')
 AGAIN = 15
@@ -19,11 +20,32 @@ def plugins_dir():
 def opendeck_pid():
     """OpenDeck's process, or None when Plasma's autostart isn't running it."""
     try:
-        out = subprocess.run(['systemctl', '--user', 'show', UNIT, '-p', 'MainPID', '--value'], capture_output=True, text=True, timeout=10)
+        out = subprocess.run(['systemctl', '--user', 'show', UNIT, '-p', 'MainPID,ControlGroup'], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    pid = out.stdout.strip()
-    return pid if out.returncode == 0 and pid.isdigit() and pid != '0' else None
+    if out.returncode:
+        return None
+    unit = dict(line.split('=', 1) for line in out.stdout.splitlines() if '=' in line)
+    pid, group = unit.get('MainPID', ''), unit.get('ControlGroup', '')
+    if pid.isdigit() and pid != '0':
+        return pid
+    # When OpenDeck restarts itself, systemd loses its main process, but the new one is in the same group.
+    return in_group(CGROUPS / group.lstrip('/')) if group else None
+
+
+def in_group(group):
+    """The process called opendeck in a control group."""
+    try:
+        pids = (group / 'cgroup.procs').read_text().split()
+    except OSError:
+        return None
+    for pid in pids:
+        try:
+            if os.path.basename(Path('/proc', pid, 'cmdline').read_bytes().split(b'\0')[0]) == b'opendeck':
+                return pid
+        except OSError:
+            pass  # it has just ended
+    return None
 
 
 def programs():

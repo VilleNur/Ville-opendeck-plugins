@@ -88,6 +88,7 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 | A public copy starts with a fresh history | The old one has the code of Next Class, a built-in home town and earlier versions that need the removed outlines |
 | `deck-health` runs outside OpenDeck | It has to work when a plugin has stopped |
 | `deck-health` checks every 2 minutes and logs only problems | Every 30 seconds with two log lines each made 13 % of the user journal, and it had never needed to restart anything. A missing plugin is checked again 15 seconds later in the same run |
+| `deck-health` looks for OpenDeck in the service's control group when systemd has no main process for it (2026-12-30) | OpenDeck can restart itself. systemd then says `MainPID=0` though it runs, and the check did nothing for 12 hours |
 
 ## What did not work
 
