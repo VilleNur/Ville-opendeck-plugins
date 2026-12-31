@@ -18,7 +18,7 @@ Six native Rust plugins for [OpenDeck](https://github.com/nekename/OpenDeck), ma
 | [**System Monitor**](#system-monitor) | A small task manager on one dial or key: processor, graphics card, memory, network, disk, temperatures and the batteries of wireless devices | An AMD graphics card for the GPU pages |
 | [**Message & Update Alerts**](#message--update-alerts) | One key that counts new WhatsApp, Telegram and mail notifications and shows waiting system updates | The apps it was made for: ZapFast, Telegram Desktop, MailCraft and Arch-Update |
 
-A seventh key, **Next Class**, is in [Turku Classes](https://github.com/VilleNur/turku-classes), an app for students in Turku: it shows your next class and its room.
+A seventh key, **Next Class**, is in [Vartti](https://github.com/VilleNur/vartti), an app for students in Turku: it shows your next class and its room.
 
 They are tested on one computer: Arch Linux (CachyOS), OpenDeck 2.14 from a normal package, an AMD graphics card and a Stream Deck+. Other set-ups may need changes. This is a hobby project, not connected to Elgato, OpenDeck, the weather services or the makers of the apps and games named here.
 
