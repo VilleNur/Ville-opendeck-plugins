@@ -1,7 +1,7 @@
 {
 	"Name": "Volume",
 	"Description": "Dial and key volume controls: the app in the focused window (lockable), the default output and the microphone. Native Rust for KDE Plasma (Wayland) and PipeWire.",
-	"Author": "Ville",
+	"Author": "VilleNur",
 	"Version": "1.2.6",
 	"CodePaths": {
 		"x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-activevolume"
