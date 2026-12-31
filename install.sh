@@ -88,7 +88,7 @@ for n in "${NAMES[@]}"; do
 	install -Dm755 "target/release/opendeck-$n" "plugins/$id/$TARGET/bin/opendeck-$n"
 	mkdir "$work/new/$id"
 	for part in "${PARTS[@]}"; do
-		if [[ -e plugins/$id/$part ]]; then cp -r "plugins/$id/$part" "$work/new/$id/"; fi
+		if [[ -e plugins/$id/$part ]]; then cp -R "plugins/$id/$part" "$work/new/$id/"; fi
 	done
 	install -Dm755 "target/release/opendeck-$n" "$work/new/$id/$TARGET/bin/opendeck-$n"
 	python3 -I system/check-plugin "$work/new/$id" || fail "$id isn't complete"
