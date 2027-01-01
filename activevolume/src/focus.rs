@@ -78,8 +78,16 @@ fn serve(bus: zbus::connection::Builder<'static>, on_focus: Box<dyn Fn(WindowInf
 
 static LOADS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-fn unload(conn: &Connection, name: &str) {
-    let _ = block_on(conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "unloadScript", &(name,)));
+/// A call to KWin for `deck_sdk::kwin`.
+fn kwin(conn: &Connection, path: &str, interface: &str, method: &str, args: &[&str]) -> Result<String, String> {
+    let to = Some("org.kde.KWin");
+    let reply = match args {
+        [] => block_on(conn.call_method(to, path, Some(interface), method, &())),
+        [a] => block_on(conn.call_method(to, path, Some(interface), method, &(a,))),
+        [a, b, ..] => block_on(conn.call_method(to, path, Some(interface), method, &(a, b))),
+    };
+    let body = reply.map_err(|e| e.to_string())?.body();
+    Ok(body.deserialize::<i32>().map(|n| n.to_string()).or_else(|_| body.deserialize::<String>()).unwrap_or_default())
 }
 
 /// (Re)load the KWin script. Safe to call again if focus events stop arriving.
@@ -95,26 +103,19 @@ fn load_from(conn: &Connection, dir: &std::path::Path) -> Result<(), String> {
     let (bus, base) = names();
     let state = dir.join(format!("{base}.loaded"));
 
+    let call = |path: &str, interface: &str, method: &str, args: &[&str]| kwin(conn, path, interface, method, args);
+
     // Unload what earlier runs (and the old fixed name) left behind.
     let old = std::fs::read_to_string(&state).unwrap_or_default();
-    for name in old.lines().map(str::trim).filter(|l| !l.is_empty()).chain([base.as_str()]) {
-        unload(conn, name);
-    }
+    let old: Vec<_> = old.lines().map(str::trim).filter(|l| !l.is_empty()).chain([base.as_str()]).collect();
+    deck_sdk::kwin::unload(&call, &old);
 
     let name = format!("{base}-{}-{}", std::process::id(), LOADS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     let path = dir.join(format!("{base}.js"));
     std::fs::write(&path, SCRIPT.replace("@BUS@", &bus)).map_err(|e| format!("write KWin script: {e}"))?;
-    let path = path.to_string_lossy().to_string();
-    let args = (path.as_str(), name.as_str());
-    let load = conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "loadScript", &args);
-    let reply = block_on(load).map_err(|e| format!("KWin scripting is not available (is this KDE Plasma?): {e}"))?;
-    let id: i32 = reply.body().deserialize().map_err(|e| e.to_string())?;
-    if id < 0 {
-        return Err("KWin refused to load the focus script".into());
-    }
-    let _ = std::fs::write(&state, format!("{name}\n"));
-    block_on(conn.call_method(Some("org.kde.KWin"), format!("/Scripting/Script{id}").as_str(), Some("org.kde.kwin.Script"), "run", &()))
-        .map_err(|e| format!("KWin script run failed: {e}"))?;
+    let names = deck_sdk::kwin::run(&call, &path.to_string_lossy(), &name)
+        .map_err(|e| format!("KWin scripting is not available (is this KDE Plasma?): {e}"))?;
+    let _ = std::fs::write(&state, names.join("\n") + "\n");
     Ok(())
 }
 
@@ -127,17 +128,36 @@ mod tests {
     use std::process::{Command, Stdio};
     use std::time::Duration;
 
-    struct Scripting;
+    /// Numbers scripts by how many are loaded, from 7. Number 7 itself is stuck.
+    #[derive(Default)]
+    struct Scripting {
+        loaded: Vec<String>,
+    }
     #[zbus::interface(name = "org.kde.kwin.Scripting")]
     impl Scripting {
         #[zbus(name = "loadScript")]
-        fn load(&self, path: String, _name: String) -> i32 {
-            if std::fs::read_to_string(path).is_ok_and(|s| s.contains("callDBus(\"dev.deckplugins")) { 7 } else { -1 }
+        async fn load(&mut self, #[zbus(object_server)] objects: &zbus::ObjectServer, path: String, name: String) -> i32 {
+            if !std::fs::read_to_string(path).is_ok_and(|s| s.contains("callDBus(\"dev.deckplugins")) {
+                return -1;
+            }
+            self.loaded.push(name);
+            let id = 6 + self.loaded.len() as i32;
+            // Says false, and changes nothing, when the path is taken.
+            objects.at(format!("/Scripting/Script{id}"), Script).await.unwrap();
+            id
         }
         #[zbus(name = "unloadScript")]
-        fn unload(&self, _name: String) -> bool {
-            true
+        async fn unload(&mut self, #[zbus(object_server)] objects: &zbus::ObjectServer, name: String) -> bool {
+            let Some(n) = self.loaded.iter().position(|l| *l == name) else { return false };
+            self.loaded.remove(n);
+            objects.remove::<Script, _>(format!("/Scripting/Script{}", 7 + n)).await.unwrap_or(false)
         }
+    }
+    struct Stuck;
+    #[zbus::interface(name = "org.kde.kwin.Script")]
+    impl Stuck {
+        #[zbus(name = "run")]
+        fn run(&self) {}
     }
     struct Script;
     #[zbus::interface(name = "org.kde.kwin.Script")]
@@ -160,7 +180,7 @@ mod tests {
         let mut address = String::new();
         BufReader::new(daemon.stdout.take().unwrap()).read_line(&mut address).unwrap();
         let bus = || zbus::connection::Builder::address(address.trim());
-        let kwin = bus().name("org.kde.KWin").serve_at("/Scripting", Scripting).serve_at("/Scripting/Script7", Script);
+        let kwin = bus().name("org.kde.KWin").serve_at("/Scripting", Scripting::default()).serve_at("/Scripting/Script7", Stuck);
         let _kwin = block_on(kwin.build()).unwrap();
 
         let dir = std::env::temp_dir().join(format!("activevolume-focus-{}", std::process::id()));

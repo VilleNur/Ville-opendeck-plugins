@@ -7,6 +7,7 @@
 //! This crate owns the WebSocket on one IO thread. Incoming events arrive on a
 //! channel; outgoing events are queued through a cheap, cloneable [`Deck`].
 
+pub mod kwin;
 mod resume;
 use resume::Resume;
 use std::io::{Read, Write};

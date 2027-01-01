@@ -97,6 +97,7 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 
 - **X11 tools or Windows plugins for the focused window:** Wayland hides it. A small KWin script has to report it.
 - **Loading the KWin script again under the same name:** KWin gave back a dead copy and no focus changes arrived. Use a new name at every start.
+- **Trusting the number KWin gives a script** (6.8.4, 2027-01-01): it is how many are loaded, plus one. When an older script still has it, or left its D-Bus path behind, the new one never runs, and `run` says nothing. Volume then heard of no windows after a reload. `sdk/src/kwin.rs` looks which numbers are in use, and loads once more when it gets one of them.
 - **Matching sound to a window by its process only:** browsers play from a helper process, so include child processes, then compare names.
 - **A pulse on a key that redraws every 10 s:** it can't be seen. Redraw every second while something flashes, and only then.
 - **Checking for work every 0.1 s:** sleep until the next thing is due.
@@ -130,7 +131,7 @@ Useful keys and dials for a Stream Deck+ (8 keys, 4 dials, touch strip) with Ope
 1. `cargo test --workspace --locked`, `python3 -m unittest discover -s tests`, `cargo clippy --workspace --all-targets`, and `tools/fakedeck` for pictures of the keys and the strip without the hardware.
 2. `./install.sh --dry-run`, then `./install.sh`, and see that all six run and their logs are clean.
 3. Try the gestures by hand: turning and pressing can't be tested without the device.
-4. Volume: focus a browser with sound playing, reload the plugin, and see that it still follows the focus.
+4. Volume: focus a browser with sound playing, reload the plugin, and see that it still follows the focus. `dbus-monitor --session "interface='dev.deckplugins.ActiveVolume'"` must show a call for every window.
 5. Alerts: send a real message, read it on the phone, and see the key clear.
 6. Start an app from the key, restart OpenDeck, and see that the app stays open.
 7. `./package.py --local`, and see that all six files are made.

@@ -656,20 +656,35 @@ pub fn raise_window(needle: &str, pids: &[u32]) {
     let _ = fs::remove_file(path);
 }
 fn run_script(path: &std::path::Path, name: &str) {
-    let busctl = |args: &[&str]| Command::new("/usr/bin/busctl").arg("--user").args(args).output().ok();
-    let Some(out) =
-        busctl(&["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", &path.to_string_lossy(), name])
-    else {
-        return;
-    };
-    let Some(id) = std::str::from_utf8(&out.stdout).ok().and_then(|s| s.split_whitespace().nth(1)?.parse::<i32>().ok()) else { return };
-    if id < 0 {
-        return;
+    if let Ok(names) = deck_sdk::kwin::run(&kwin, &path.to_string_lossy(), name) {
+        // KWin reads and runs the file after `run` returns; unload once it has.
+        std::thread::sleep(Duration::from_secs(3));
+        deck_sdk::kwin::unload(&kwin, &names);
     }
-    busctl(&["call", "org.kde.KWin", &format!("/Scripting/Script{id}"), "org.kde.kwin.Script", "run"]);
-    // KWin reads and runs the file after `run` returns; unload once it has.
-    std::thread::sleep(Duration::from_secs(3));
-    busctl(&["call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", name]);
+}
+/// A call to KWin for `deck_sdk::kwin`.
+fn kwin(path: &str, interface: &str, method: &str, args: &[&str]) -> Result<String, String> {
+    let mut cmd = Command::new("/usr/bin/busctl");
+    cmd.args(["--user", "call", "org.kde.KWin", path, interface, method]);
+    if !args.is_empty() {
+        cmd.arg("s".repeat(args.len())).args(args);
+    }
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    Ok(busctl_value(&String::from_utf8_lossy(&out.stdout)))
+}
+/// What `busctl call` printed, without the type in front and the quotes: `i 2`, or `s "…"`.
+fn busctl_value(out: &str) -> String {
+    let value = out.trim().split_once(' ').map_or("", |(_, v)| v);
+    value.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(value).replace("\\\"", "\"")
+}
+#[test]
+fn reads_what_busctl_prints() {
+    assert_eq!(busctl_value("i 2\n"), "2");
+    assert_eq!(busctl_value("s \"<node name=\\\"Script1\\\"/>\\n\"\n"), "<node name=\"Script1\"/>\\n");
+    assert_eq!(busctl_value("\n"), "");
 }
 /// Whether the key is in its flashing period after a new alert (it then
 /// alternates every second, so the main loop redraws each second).

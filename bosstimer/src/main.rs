@@ -75,39 +75,28 @@ fn focus_game(id: &str, pids: &[u32]) -> Result<(), String> {
     let name = format!("deckplugins-bosstimer-focus-{}-{}", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed));
     let file = deck_sdk::runtime_dir().ok_or("XDG_RUNTIME_DIR isn't set")?.join(format!("{name}.js"));
     std::fs::write(&file, focus_script(id, pids)).map_err(|e| e.to_string())?;
-    let done = run_script(&conn, &file.to_string_lossy(), &name);
+    let call = |path: &str, interface: &str, method: &str, args: &[&str]| kwin(&conn, path, interface, method, args);
+    let done = deck_sdk::kwin::run(&call, &file.to_string_lossy(), &name);
     // KWin reads and runs the file after `run` returns; clean up once it has.
+    let names = done.clone().unwrap_or_default();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(3));
-        let _ = zbus::block_on(conn.call_method(
-            Some("org.kde.KWin"),
-            "/Scripting",
-            Some("org.kde.kwin.Scripting"),
-            "unloadScript",
-            &(name.as_str(),),
-        ));
+        deck_sdk::kwin::unload(&|path, interface, method, args| kwin(&conn, path, interface, method, args), &names);
         let _ = std::fs::remove_file(file);
     });
-    done
+    done.map(drop)
 }
 
-fn run_script(conn: &zbus::Connection, path: &str, name: &str) -> Result<(), String> {
-    let args = (path, name);
-    let load = conn.call_method(Some("org.kde.KWin"), "/Scripting", Some("org.kde.kwin.Scripting"), "loadScript", &args);
-    let reply = zbus::block_on(load).map_err(|e| e.to_string())?;
-    let script: i32 = reply.body().deserialize().map_err(|e| e.to_string())?;
-    if script < 0 {
-        return Err("KWin refused the script".into());
-    }
-    zbus::block_on(conn.call_method(
-        Some("org.kde.KWin"),
-        format!("/Scripting/Script{script}").as_str(),
-        Some("org.kde.kwin.Script"),
-        "run",
-        &(),
-    ))
-    .map_err(|e| e.to_string())?;
-    Ok(())
+/// A call to KWin for `deck_sdk::kwin`.
+fn kwin(conn: &zbus::Connection, path: &str, interface: &str, method: &str, args: &[&str]) -> Result<String, String> {
+    let to = Some("org.kde.KWin");
+    let reply = match args {
+        [] => zbus::block_on(conn.call_method(to, path, Some(interface), method, &())),
+        [a] => zbus::block_on(conn.call_method(to, path, Some(interface), method, &(a,))),
+        [a, b, ..] => zbus::block_on(conn.call_method(to, path, Some(interface), method, &(a, b))),
+    };
+    let body = reply.map_err(|e| e.to_string())?.body();
+    Ok(body.deserialize::<i32>().map(|n| n.to_string()).or_else(|_| body.deserialize::<String>()).unwrap_or_default())
 }
 
 /// Hold: switch to the game if it is running, otherwise start it.
