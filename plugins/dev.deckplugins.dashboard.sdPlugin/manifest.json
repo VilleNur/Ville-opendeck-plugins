@@ -2,7 +2,7 @@
   "Name": "Message & Update Alerts",
   "Description": "Desktop notification counters and Cachy-Update status.",
   "Author": "VilleNur",
-  "Version": "1.4.0",
+  "Version": "1.4.1",
   "CodePaths": {
     "x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/opendeck-dashboard"
   },

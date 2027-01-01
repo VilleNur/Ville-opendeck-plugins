@@ -49,41 +49,65 @@ fn roll_call() -> PathBuf {
 fn read() -> Option<Vec<Update>> {
     read_from(&roll_call(), &home(".local/bin/upkeep"))
 }
+/// Run a program that may take so many seconds.
+fn ask(limit: &str, program: &Path, args: &[&str]) -> Option<std::process::Output> {
+    Command::new("/usr/bin/timeout").arg(limit).arg(program).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()
+}
+/// Roll Call's list; the inner `None` when it isn't in use here.
+fn from_roll_call(helper: &Path) -> Option<Option<Vec<Update>>> {
+    if !helper.exists() {
+        return Some(None);
+    }
+    let out = ask("30", "python3".as_ref(), &["-I", &helper.to_string_lossy(), "waiting"])?;
+    match out.status.code() {
+        // Installed, but it has never looked for updates.
+        Some(0) if serde_json::from_slice::<Value>(&out.stdout).ok()?["checked"].as_f64()? <= 0.0 => Some(None),
+        Some(0) => parse(&out.stdout, From::RollCall).map(Some),
+        // A version from before this command.
+        Some(2) => Some(None),
+        _ => None,
+    }
+}
 fn read_from(helper: &Path, upkeep: &Path) -> Option<Vec<Update>> {
-    let ask = |program: &Path, args: &[&str]| {
-        Command::new("/usr/bin/timeout").arg("30").arg(program).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()
-    };
     // Roll Call first: it also has the updates Upkeep finds, without the ones skipped or paused there.
-    if helper.exists() {
-        let out = ask("python3".as_ref(), &["-I", &helper.to_string_lossy(), "waiting"])?;
-        match out.status.code() {
-            // Installed, but not in use: it has never looked for updates.
-            Some(0) if serde_json::from_slice::<Value>(&out.stdout).ok()?["checked"].as_f64()? <= 0.0 => {}
-            Some(0) => return parse(&out.stdout, From::RollCall),
-            // A version from before this command.
-            Some(2) => {}
-            _ => return None,
-        }
+    if let Some(list) = from_roll_call(helper)? {
+        return Some(list);
     }
     // The command doesn't use the network, and is there only with *Add the upkeep command* on in Upkeep's settings.
     if !upkeep.exists() {
         return Some(Vec::new());
     }
-    parse(&ask(upkeep, &["status", "--json"])?.stdout, From::Upkeep)
+    parse(&ask("30", upkeep, &["status", "--json"])?.stdout, From::Upkeep)
+}
+/// Have the program that `read` uses look for updates now. This one does use the network, and installs nothing.
+fn check_from(helper: &Path, upkeep: &Path) {
+    let limit = alerts::CHECK_LIMIT;
+    if !matches!(from_roll_call(helper), Some(None)) {
+        ask(limit, "python3".as_ref(), &["-I", &helper.to_string_lossy(), "check"]);
+    } else if upkeep.exists() {
+        ask(limit, upkeep, &["check"]);
+    }
+}
+/// Look for updates now, and read what was found. If it fails, what was known stays.
+pub fn check() {
+    check_from(&roll_call(), &home(".local/bin/upkeep"));
+    refresh();
+}
+fn refresh() {
+    let Some(new) = read() else { return };
+    let mut old = WAITING.lock().unwrap();
+    if *old != new {
+        *old = new;
+        drop(old);
+        super::wake();
+    }
 }
 /// Read the updates now and then, in the background.
 pub fn start() {
     let reader = std::thread::spawn(|| {
         loop {
-            if ENABLED.load(Ordering::Relaxed)
-                && let Some(new) = read()
-            {
-                let mut old = WAITING.lock().unwrap();
-                if *old != new {
-                    *old = new;
-                    drop(old);
-                    super::wake();
-                }
+            if ENABLED.load(Ordering::Relaxed) {
+                refresh();
             }
             let busy = Timestamp::now().as_second() < BUSY_UNTIL.load(Ordering::Relaxed);
             std::thread::park_timeout(if busy { EVERY_BUSY } else { EVERY });
@@ -201,13 +225,26 @@ fn asks_roll_call_before_upkeep() {
     std::fs::set_permissions(&upkeep, std::fs::Permissions::from_mode(0o755)).unwrap();
     let from_upkeep = Some(vec![("U".to_string(), From::Upkeep)]);
     assert_eq!(names(), from_upkeep);
-    let says = |code: &str| std::fs::write(&helper, format!("import sys\nassert sys.argv[1:] == ['waiting']\n{code}\n")).unwrap();
+    // What a check was asked of: both programs write it down.
+    let log = dir.join("log");
+    let checked = || {
+        let _ = std::fs::remove_file(&log);
+        check_from(&helper, &upkeep);
+        std::fs::read_to_string(&log).unwrap_or_default()
+    };
+    std::fs::write(&upkeep, format!("#!/bin/sh\n[ $1 = check ] && echo upkeep >> '{}' && exit\necho '{{\"ready\":[{{\"name\":\"U\",\"latest\":\"1\"}}],\"manual\":[]}}'\n", log.display())).unwrap();
+    assert_eq!((names(), checked().as_str()), (from_upkeep.clone(), "upkeep\n"));
+    let says = |code: &str| {
+        let note = format!("if sys.argv[1:] == ['check']: sys.exit(print('roll call', file=open({:?}, 'a')))", log.display().to_string());
+        std::fs::write(&helper, format!("import sys\n{note}\nassert sys.argv[1:] == ['waiting']\n{code}\n")).unwrap()
+    };
     says(r#"print('{"checked": 5.5, "ready": [], "manual": [{"name": "R", "latest": "2"}]}')"#);
     assert_eq!(names(), Some(vec![("R".to_string(), From::RollCall)]));
     says(r#"print('{"checked": 5, "ready": [], "manual": []}')"#);
     assert_eq!(names(), Some(vec![]), "skipped in Roll Call, so not shown from Upkeep either");
+    assert_eq!(checked(), "roll call\n", "it asks Upkeep itself");
     says(r#"print('{"checked": 0, "ready": [], "manual": []}')"#);
-    assert_eq!(names(), from_upkeep, "never used");
+    assert_eq!((names(), checked().as_str()), (from_upkeep.clone(), "upkeep\n"), "never used");
     says("sys.exit(2)");
     assert_eq!(names(), from_upkeep, "too old to know the command");
     says("sys.exit(1)");

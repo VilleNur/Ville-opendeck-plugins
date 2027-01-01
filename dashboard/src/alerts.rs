@@ -477,7 +477,7 @@ pub static CHECK_DONE: AtomicBool = AtomicBool::new(false);
 /// When a check from the key last failed (Unix time), or 0 if the last one worked.
 static FAILED_AT: AtomicI64 = AtomicI64::new(0);
 /// No check takes this long; without a limit "Checking" could stay for ever.
-const CHECK_LIMIT: &str = "300";
+pub const CHECK_LIMIT: &str = "300";
 /// Whether the last check from the key failed and none has worked since.
 /// `checked` is when Arch-Update last finished one.
 pub fn check_failed(failed_at: i64, checked: Option<i64>) -> bool {
@@ -488,18 +488,25 @@ pub fn failed_at() -> i64 {
 }
 /// Shortest time "Checking" stays up, so a quick check is still seen.
 const CHECK_SHOWN: Duration = Duration::from_millis(1500);
-fn check_updates() {
-    if CHECKING.swap(true, Ordering::Relaxed) {
-        return; // one already running
+/// Look for new packages, app updates, or both at once.
+fn check_updates(packages: bool, apps: bool) {
+    if !packages && !apps || CHECKING.swap(true, Ordering::Relaxed) {
+        return; // nothing to look for, or one already running
     }
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         let started = std::time::Instant::now();
+        let apps = apps.then(|| std::thread::spawn(github::check));
         // The service is a oneshot, so this returns when the check has finished.
-        let ok = Command::new("/usr/bin/timeout")
-            .args([CHECK_LIMIT, "systemctl", "--user", "start", "arch-update.service"])
-            .status()
-            .is_ok_and(|s| s.success());
-        FAILED_AT.store(if ok { 0 } else { Timestamp::now().as_second() }, Ordering::Relaxed);
+        if packages {
+            let ok = Command::new("/usr/bin/timeout")
+                .args([CHECK_LIMIT, "systemctl", "--user", "start", "arch-update.service"])
+                .status()
+                .is_ok_and(|s| s.success());
+            FAILED_AT.store(if ok { 0 } else { Timestamp::now().as_second() }, Ordering::Relaxed);
+        }
+        if let Some(apps) = apps {
+            let _ = apps.join();
+        }
         std::thread::sleep(CHECK_SHOWN.saturating_sub(started.elapsed()));
         CHECKING.store(false, Ordering::Relaxed);
         CHECK_DONE.store(true, Ordering::Relaxed);
@@ -541,7 +548,8 @@ pub fn press(k: &mut Key, d: &mut Data, held: bool) {
             }
             (0..MSG).for_each(|i| clear(k, i))
         }
-        "check" => check_updates(),
+        // Asked for by name: with no app updates to look for, packages also when they are off.
+        "check" => check_updates(on(&k.s, "updates") || !shows_apps(k), shows_apps(k)),
         "none" => {}
         _ => {
             let n = match action {
@@ -570,9 +578,9 @@ pub fn press(k: &mut Key, d: &mut Data, held: bool) {
                 && let Some(from) = github::shown(d).first().map(|u| u.from)
             {
                 github::open(from);
-            } else if action == "latest" && on(&k.s, "updates") {
+            } else if action == "latest" {
                 // Nothing waiting: look for new updates instead.
-                check_updates();
+                check_updates(on(&k.s, "updates"), shows_apps(k));
             }
         }
     }
@@ -711,8 +719,12 @@ fn status(k: &Key, d: &Data) -> &'static str {
 }
 /// The key would only say "Quiet" (mail in the corner doesn't count), so GitHub updates may use it. With *Hide
 /// empty rows* off it always shows its rows and is never quiet.
+/// Whether app updates can show on this key at all.
+fn shows_apps(k: &Key) -> bool {
+    on(&k.s, "github") && on_false(&k.s, "hide")
+}
 fn quiet(k: &Key, d: &Data) -> bool {
-    on(&k.s, "github") && on_false(&k.s, "hide") && latest_row(k, d).is_none() && status(k, d) == "Alerts"
+    shows_apps(k) && latest_row(k, d).is_none() && status(k, d) == "Alerts"
 }
 pub fn draw(k: &Key, d: &Data, t: i64) -> String {
     let c = counts(k, d);
@@ -950,6 +962,12 @@ fn shows_checking_while_a_check_runs() {
     let face = draw(&quiet, &d, 0);
     CHECKING.store(false, Ordering::Relaxed);
     assert!(face.contains(">Checking<") && !face.contains(">Quiet<"));
+}
+#[test]
+fn app_updates_need_their_source_and_room() {
+    let key = |s| Key { s, ..Default::default() };
+    assert!(shows_apps(&key(serde_json::json!({"hide": true}))));
+    assert!(!shows_apps(&key(serde_json::json!({}))) && !shows_apps(&key(serde_json::json!({"hide": true, "github": false}))));
 }
 #[test]
 fn update_runs_in_kde_terminal() {

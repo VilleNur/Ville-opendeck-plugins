@@ -83,7 +83,7 @@ OpenDeck keeps your layout and each key's settings in `~/.config/opendeck/`, not
 
 Only the weather plugin goes online by itself. It sends the position of the town you chose, and what you type into the town search, to [Open-Meteo](https://open-meteo.com/). In and around the Nordic countries the position also goes to MET Norway for the rain radar. For warnings, Bright Sky (Germany), MET Norway, the NWS (USA) and ECCC (Canada) get it too. FMI is told nothing about your place, and MeteoAlarm only the country. Like any website, they see your IP address. The position is rounded: to about 100 m for the forecast, because Open-Meteo corrects the temperature for the height of the ground, and to about 1 km for the others.
 
-The other five send nothing about you anywhere. When the alerts key checks for updates, it starts Arch-Update's own check, which asks your system's package servers. The key sees notifications arrive, but only looks at which app sent them. The volume plugin sees which window has focus, and keeps that to itself. There are no statistics and no reports to the author.
+The other five send nothing about you anywhere. When the alerts key checks for updates, it starts Arch-Update's own check, which asks your system's package servers, and Roll Call's or Upkeep's, which ask GitHub and where else your apps come from. The key sees notifications arrive, but only looks at which app sent them. The volume plugin sees which window has focus, and keeps that to itself. There are no statistics and no reports to the author.
 
 **What stays on your computer:**
 
@@ -116,7 +116,7 @@ One key for "is there anything new?". It counts new messages from three apps and
 
 These are other people's projects, and have nothing to do with this one. The key was made for exactly these programs, and other WhatsApp or mail apps don't work with it. Untick the ones you don't use under *Sources*. When nothing waits, the key says **Quiet**.
 
-A tap shows the app with the latest message, starts the updates, or checks for updates when it is quiet. Holding clears the counts. Both can be changed, as can the layout, how long the key flashes, and whether old alerts expire.
+A tap shows the app with the latest message, starts the updates, or checks for package and app updates when it is quiet. Holding clears the counts. Both can be changed, as can the layout, how long the key flashes, and whether old alerts expire.
 
 **If you get a lot of mail,** choose under *Display* how the key shows it (*New mail*):
 
@@ -133,7 +133,7 @@ The number counts mail notifications since the last time everything was read or 
 
 When one of these apps hasn't been running for a minute, the key says **Not running** and shows *off* on its row, also with *Hide empty rows* on. With nothing else waiting, a tap set to *Show latest app* then starts it. This can be turned off in the key's settings, and unticking an app under *Sources* leaves it out. Apps opened from the keys run on their own (`separate_command` in the SDK), so restarting OpenDeck doesn't close them.
 
-When the key would only say *Quiet*, it can show waiting app updates instead (`dashboard/src/github.rs`). They come from the [Roll Call](https://github.com/VilleNur/roll-call) widget, if it is installed and has looked for updates, and otherwise from [Upkeep](https://github.com/lcestou/upkeep). Neither is needed: without them the key leaves app updates out. For Upkeep, turn on **Add the upkeep command** in its settings, where it is off by default. The card is grey and never flashes. A tap set to *Show latest app* opens the program they came from, Roll Call in a window of its own; nothing is installed without asking. Clearing alerts hides these updates until a newer version comes (kept in `~/.local/state/deckplugins/alerts.json`). It needs *Hide empty rows* and can be turned off under *Sources*. The key asks Roll Call's `waiting` or `upkeep status --json` (no network) every 5 minutes, and every 15 seconds for a quarter of an hour after a tap.
+When the key would only say *Quiet*, it can show waiting app updates instead (`dashboard/src/github.rs`). They come from the [Roll Call](https://github.com/VilleNur/roll-call) widget, if it is installed and has looked for updates, and otherwise from [Upkeep](https://github.com/lcestou/upkeep). Neither is needed: without them the key leaves app updates out. For Upkeep, turn on **Add the upkeep command** in its settings, where it is off by default. The card is grey and never flashes. A tap set to *Show latest app* opens the program they came from, Roll Call in a window of its own; nothing is installed without asking. When nothing is waiting, the tap has Roll Call, or without it Upkeep, look for new updates, together with the package check. Clearing alerts hides these updates until a newer version comes (kept in `~/.local/state/deckplugins/alerts.json`). It needs *Hide empty rows* and can be turned off under *Sources*. The key asks Roll Call's `waiting` or `upkeep status --json` (no network) every 5 minutes, and every 15 seconds for a quarter of an hour after a tap.
 
 ## Volume
 
