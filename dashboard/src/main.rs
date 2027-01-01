@@ -288,6 +288,7 @@ fn main() {
             github::look_again();
         }
         if t >= next || next - t > 15 {
+            github::look_if_saved();
             let old = data.updates;
             updates(&mut data, t);
             if mask != 0 {

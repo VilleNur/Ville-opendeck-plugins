@@ -3,8 +3,9 @@ use super::*;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicI64};
+use std::sync::atomic::AtomicBool;
 use std::thread::Thread;
+use std::time::SystemTime;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Update {
     pub name: String,
@@ -26,11 +27,15 @@ impl Update {
 static WAITING: Mutex<Vec<Update>> = Mutex::new(Vec::new());
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static READER: OnceLock<Thread> = OnceLock::new();
-/// Until when to look often, because the list was opened from the key.
-static BUSY_UNTIL: AtomicI64 = AtomicI64::new(0);
+/// When the saved lists had been saved, the last time they were read. Locked while reading.
+static READ: Mutex<Saved> = Mutex::new([None, None]);
+/// A changed list is read at once, so this is for what changes no file, such as a pause that ends.
 const EVERY: Duration = Duration::from_secs(300);
-const EVERY_BUSY: Duration = Duration::from_secs(15);
-const BUSY_FOR: i64 = 900;
+/// When Roll Call and Upkeep last saved their lists.
+type Saved = [Option<SystemTime>; 2];
+fn saved(state: &Path) -> Saved {
+    ["rollcall", "upkeep"].map(|app| std::fs::metadata(state.join(app).join("state.json")).and_then(|m| m.modified()).ok())
+}
 pub fn home(p: &str) -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(p)
 }
@@ -94,6 +99,10 @@ pub fn check() {
     refresh();
 }
 fn refresh() {
+    // One at a time, or a slow older answer could replace a newer one.
+    let mut last = READ.lock().unwrap();
+    // Before reading: a list saved meanwhile then counts as changed.
+    *last = saved(&deck_sdk::state_home());
     let Some(new) = read() else { return };
     let mut old = WAITING.lock().unwrap();
     if *old != new {
@@ -109,8 +118,7 @@ pub fn start() {
             if ENABLED.load(Ordering::Relaxed) {
                 refresh();
             }
-            let busy = Timestamp::now().as_second() < BUSY_UNTIL.load(Ordering::Relaxed);
-            std::thread::park_timeout(if busy { EVERY_BUSY } else { EVERY });
+            std::thread::park_timeout(EVERY);
         }
     });
     let _ = READER.set(reader.thread().clone());
@@ -118,6 +126,13 @@ pub fn start() {
 pub fn look_again() {
     if let Some(t) = READER.get() {
         t.unpark();
+    }
+}
+/// Look again if a list was saved since it was last read. Cheap: it only asks for the files' times.
+pub fn look_if_saved() {
+    // Locked: it is being read right now, so the next time will do.
+    if ENABLED.load(Ordering::Relaxed) && READ.try_lock().is_ok_and(|last| *last != saved(&deck_sdk::state_home())) {
+        look_again();
     }
 }
 pub fn enable(on: bool) {
@@ -162,8 +177,6 @@ pub fn open(from: From) {
         std::thread::sleep(Duration::from_millis(1500));
         alerts::raise_window(window, &[]);
     });
-    BUSY_UNTIL.store(Timestamp::now().as_second() + BUSY_FOR, Ordering::Relaxed);
-    look_again();
 }
 /// A long name in two lines, split at the space nearest its middle. A note in
 /// brackets at the end is left out.
@@ -249,6 +262,24 @@ fn asks_roll_call_before_upkeep() {
     assert_eq!(names(), from_upkeep, "too old to know the command");
     says("sys.exit(1)");
     assert_eq!(names(), None, "a failed read keeps what was known");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+#[test]
+fn notices_a_saved_list() {
+    let dir = std::env::temp_dir().join(format!("deck-saved-test-{}", std::process::id()));
+    let mut old = saved(&dir);
+    assert_eq!(old, [None, None], "neither is installed");
+    for (app, second) in [("rollcall", 1), ("upkeep", 1), ("rollcall", 2), ("upkeep", 2)] {
+        // As both programs do it: a new file takes the place of the old one.
+        let (folder, new) = (dir.join(app), dir.join("new"));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::File::create(&new).unwrap().set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(second)).unwrap();
+        std::fs::rename(&new, folder.join("state.json")).unwrap();
+        let now = saved(&dir);
+        assert_ne!(now, old, "{app} saved its list");
+        assert_eq!(now, saved(&dir), "nothing was saved since");
+        old = now;
+    }
     std::fs::remove_dir_all(&dir).unwrap();
 }
 #[test]
