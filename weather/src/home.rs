@@ -233,6 +233,10 @@ fn the_country_of_an_old_place() {
     assert!(unfinished(&key) && target(&key).is_none() && !home.complete(&mut key) && key == old);
     let country = ("FI".to_string(), Some("FI-18".to_string()));
     home.learn_country((60.16952, 24.93545), &country);
+    // The lookup that `complete` started must be over, or its answer could replace this one.
+    while matches!(home.lookups.lock().unwrap().get("60.1695,24.9354"), Some(Lookup::Busy)) {
+        std::thread::yield_now();
+    }
     home.lookups.lock().unwrap().insert("60.1695,24.9354".into(), Lookup::Found(country));
     assert!(home.complete(&mut key) && !home.complete(&mut key));
     assert_eq!((&key["country"], &key["region"]), (&json!("FI"), &json!("FI-18")));
