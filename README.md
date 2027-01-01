@@ -91,7 +91,7 @@ The other five send nothing about you anywhere. When the alerts key checks for u
 |---|---|---|
 | OpenDeck's settings | Each key's options, with your town and its position, and the last town for new keys | Until you remove the key or the plugin |
 | `~/.cache/deck-weather/` | The latest forecasts, without the place or its position, and MeteoAlarm's map of areas | Forecasts older than a day are removed at the next download |
-| `~/.local/state/deckplugins/` | Running timers, which alert sources you have cleared, and which Upkeep updates you have hidden. Nothing about messages | Until you delete it |
+| `~/.local/state/deckplugins/` | Running timers, which alert sources you have cleared, and which app updates you have hidden. Nothing about messages | Until you delete it |
 
 Only your own user can open the last two folders. You can delete the cache at any time: the plugin downloads what it needs again.
 
@@ -133,7 +133,7 @@ The number counts mail notifications since the last time everything was read or 
 
 When one of these apps hasn't been running for a minute, the key says **Not running** and shows *off* on its row, also with *Hide empty rows* on. With nothing else waiting, a tap set to *Show latest app* then starts it. This can be turned off in the key's settings, and unticking an app under *Sources* leaves it out. Apps opened from the keys run on their own (`separate_command` in the SDK), so restarting OpenDeck doesn't close them.
 
-When the key would only say *Quiet*, it can show the app updates waiting in [Upkeep](https://github.com/lcestou/upkeep) instead (`dashboard/src/github.rs`). For this, turn on **Add the upkeep command** in Upkeep's settings, where it is off by default; without it the key leaves them out. The card is grey and never flashes. A tap set to *Show latest app* opens Upkeep; nothing is installed without asking. Clearing alerts hides these updates until a newer version comes (kept in `~/.local/state/deckplugins/alerts.json`). It needs *Hide empty rows* and can be turned off under *Sources*. The key asks `upkeep status --json` (no network) every 5 minutes, and every 15 seconds for a quarter of an hour after a tap.
+When the key would only say *Quiet*, it can show waiting app updates instead (`dashboard/src/github.rs`). They come from the [Roll Call](https://github.com/VilleNur/roll-call) widget, if it is installed and has looked for updates, and otherwise from [Upkeep](https://github.com/lcestou/upkeep). Neither is needed: without them the key leaves app updates out. For Upkeep, turn on **Add the upkeep command** in its settings, where it is off by default. The card is grey and never flashes. A tap set to *Show latest app* opens the program they came from, Roll Call in a window of its own; nothing is installed without asking. Clearing alerts hides these updates until a newer version comes (kept in `~/.local/state/deckplugins/alerts.json`). It needs *Hide empty rows* and can be turned off under *Sources*. The key asks Roll Call's `waiting` or `upkeep status --json` (no network) every 5 minutes, and every 15 seconds for a quarter of an hour after a tap.
 
 ## Volume
 
@@ -339,7 +339,7 @@ weather/        weather plugin (Open-Meteo API, nowcast, SVG icons, key/strip re
 bosstimer/      hourly boss clock key
 timer/          countdown timer key
 sysmon/         system monitor (sensors.rs reads /proc and /sys)
-dashboard/      message and update alerts key (github.rs: Upkeep updates)
+dashboard/      message and update alerts key (github.rs: app updates)
 system/         deck-health, which restarts stopped plugins
 plugins/        the .sdPlugin folders (manifest, touch-strip layouts, icons, property inspectors)
 tools/fakedeck  test harness: plays OpenDeck's side of the protocol and renders the strip

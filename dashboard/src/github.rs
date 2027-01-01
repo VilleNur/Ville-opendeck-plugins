@@ -1,6 +1,6 @@
-//! Updates waiting in Upkeep, shown only on a key that would otherwise say "Quiet".
+//! App updates waiting in Roll Call or Upkeep, shown only on a key that would otherwise say "Quiet".
 use super::*;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicI64};
@@ -9,6 +9,14 @@ use std::thread::Thread;
 pub struct Update {
     pub name: String,
     pub latest: String,
+    pub from: From,
+}
+/// The program that found an update, and that a tap opens.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum From {
+    RollCall,
+    #[default]
+    Upkeep,
 }
 impl Update {
     fn id(&self) -> String {
@@ -18,7 +26,7 @@ impl Update {
 static WAITING: Mutex<Vec<Update>> = Mutex::new(Vec::new());
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static READER: OnceLock<Thread> = OnceLock::new();
-/// Until when to look often, because Upkeep was opened from the key.
+/// Until when to look often, because the list was opened from the key.
 static BUSY_UNTIL: AtomicI64 = AtomicI64::new(0);
 const EVERY: Duration = Duration::from_secs(300);
 const EVERY_BUSY: Duration = Duration::from_secs(15);
@@ -26,22 +34,42 @@ const BUSY_FOR: i64 = 900;
 pub fn home(p: &str) -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(p)
 }
-/// What `upkeep status --json` lists: updates ready to install, and those done by hand.
-fn parse(json: &[u8]) -> Option<Vec<Update>> {
+/// What `upkeep status --json` lists: updates ready to install, and those done by hand. Roll Call answers in the same form.
+fn parse(json: &[u8], from: From) -> Option<Vec<Update>> {
     let v: Value = serde_json::from_slice(json).ok()?;
     let text = |i: &Value, k: &str| i[k].as_str().unwrap_or("").to_string();
     let items = v["ready"].as_array()?.iter().chain(v["manual"].as_array()?);
-    Some(items.map(|i| Update { name: text(i, "name"), latest: text(i, "latest") }).collect())
+    Some(items.map(|i| Update { name: text(i, "name"), latest: text(i, "latest"), from }).collect())
 }
-/// Ask Upkeep what its last check found. The command doesn't use the network, and
-/// is there only with *Add the upkeep command* on in Upkeep's settings.
+/// Roll Call's helper program, which comes with the widget.
+fn roll_call() -> PathBuf {
+    home(".local/share/plasma/plasmoids/io.github.villenur.rollcall/contents/code/updates.py")
+}
+/// The updates, or nothing when they couldn't be read.
 fn read() -> Option<Vec<Update>> {
-    let upkeep = home(".local/bin/upkeep");
+    read_from(&roll_call(), &home(".local/bin/upkeep"))
+}
+fn read_from(helper: &Path, upkeep: &Path) -> Option<Vec<Update>> {
+    let ask = |program: &Path, args: &[&str]| {
+        Command::new("/usr/bin/timeout").arg("30").arg(program).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()
+    };
+    // Roll Call first: it also has the updates Upkeep finds, without the ones skipped or paused there.
+    if helper.exists() {
+        let out = ask("python3".as_ref(), &["-I", &helper.to_string_lossy(), "waiting"])?;
+        match out.status.code() {
+            // Installed, but not in use: it has never looked for updates.
+            Some(0) if serde_json::from_slice::<Value>(&out.stdout).ok()?["checked"].as_f64()? <= 0.0 => {}
+            Some(0) => return parse(&out.stdout, From::RollCall),
+            // A version from before this command.
+            Some(2) => {}
+            _ => return None,
+        }
+    }
+    // The command doesn't use the network, and is there only with *Add the upkeep command* on in Upkeep's settings.
     if !upkeep.exists() {
         return Some(Vec::new());
     }
-    let out = Command::new("/usr/bin/timeout").arg("30").arg(upkeep).args(["status", "--json"]).stderr(Stdio::null()).output().ok()?;
-    parse(&out.stdout)
+    parse(&ask(upkeep, &["status", "--json"])?.stdout, From::Upkeep)
 }
 /// Read the updates now and then, in the background.
 pub fn start() {
@@ -85,24 +113,30 @@ pub fn hide(d: &mut Data) {
     d.hidden = d.github.iter().map(Update::id).collect();
     super::save(d);
 }
-/// Open Upkeep's window.
-pub fn open() {
-    let app = home(".local/share/dev.afk.upkeep/stable");
-    if let Ok(mut child) = deck_sdk::separate_command("sh")
-        .arg(app.join("upkeep-start.sh"))
-        .arg(&app)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    {
+/// Open the program that found the updates. Roll Call opens in a window of its own (`plasmawindowed`, part of Plasma);
+/// a second start brings the same one back.
+pub fn open(from: From) {
+    let (mut cmd, window) = match from {
+        From::RollCall => {
+            let mut cmd = deck_sdk::separate_command("python3");
+            cmd.arg("-I").arg(roll_call()).arg("open");
+            (cmd, "plasmawindowed")
+        }
+        From::Upkeep => {
+            let app = home(".local/share/dev.afk.upkeep/stable");
+            let mut cmd = deck_sdk::separate_command("sh");
+            cmd.arg(app.join("upkeep-start.sh")).arg(&app);
+            (cmd, "upkeep")
+        }
+    };
+    if let Ok(mut child) = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
         std::thread::spawn(move || {
             let _ = child.wait();
         });
     }
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(1500));
-        alerts::raise_window("upkeep", &[]);
+        alerts::raise_window(window, &[]);
     });
     BUSY_UNTIL.store(Timestamp::now().as_second() + BUSY_FOR, Ordering::Relaxed);
     look_again();
@@ -126,8 +160,9 @@ pub fn face(d: &Data) -> Option<String> {
         [one] => (one.name.clone(), one.latest.clone()),
         _ => (shown.len().to_string(), "updates".to_string()),
     };
+    let title = if shown[0].from == From::RollCall { "Roll Call" } else { "Upkeep" };
     let mut b = format!(r#"<rect x="3" y="4" width="138" height="136" rx="12" fill="{COLOR}" opacity="0.08"/>"#);
-    b += &fit(33, 17, COLOR, "Upkeep");
+    b += &fit(33, 17, COLOR, title);
     let l = lines(&big);
     let first = if l.len() > 1 { 71 } else { 86 };
     for (i, part) in l.iter().enumerate() {
@@ -138,18 +173,46 @@ pub fn face(d: &Data) -> Option<String> {
 }
 #[cfg(test)]
 fn update(name: &str, latest: &str) -> Update {
-    Update { name: name.into(), latest: latest.into() }
+    Update { name: name.into(), latest: latest.into(), from: From::Upkeep }
 }
 #[test]
 fn reads_the_status() {
     let json = br#"{"version":"0.1.12","counts":{"apps":4},"ready":[{"key":"pcsx2","name":"PCSX2","installed":"1","latest":"2"}],
         "manual":[{"key":"yorae","name":"Yorae","installed":"1.0","latest":"1.1","detail":"x"}],
         "held":[{"key":"fd","name":"fd","installed":"1","latest":"2"}],"failing":[]}"#;
-    assert_eq!(parse(json), Some(vec![update("PCSX2", "2"), update("Yorae", "1.1")]));
-    assert_eq!(parse(br#"{"ready":[],"manual":[]}"#), Some(vec![]));
+    let up = |b: &[u8]| parse(b, From::Upkeep);
+    assert_eq!(up(json), Some(vec![update("PCSX2", "2"), update("Yorae", "1.1")]));
+    assert_eq!(up(br#"{"ready":[],"manual":[]}"#), Some(vec![]));
     // A failed read must not look like "no updates".
-    assert_eq!(parse(b""), None);
-    assert_eq!(parse(b"{}"), None);
+    assert_eq!(up(b""), None);
+    assert_eq!(up(b"{}"), None);
+    let roll = br#"{"checked":1798805084.5,"ready":[{"name":"PCSX2","installed":"1","latest":"2"}],"manual":[]}"#;
+    assert_eq!(parse(roll, From::RollCall), Some(vec![Update { from: From::RollCall, ..update("PCSX2", "2") }]));
+}
+#[test]
+fn asks_roll_call_before_upkeep() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("deck-updates-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (helper, upkeep) = (dir.join("updates.py"), dir.join("upkeep"));
+    let names = || read_from(&helper, &upkeep).map(|l| l.into_iter().map(|u| (u.name, u.from)).collect::<Vec<_>>());
+    assert_eq!(names(), Some(vec![]), "neither is installed");
+    std::fs::write(&upkeep, "#!/bin/sh\necho '{\"ready\":[{\"name\":\"U\",\"latest\":\"1\"}],\"manual\":[]}'\n").unwrap();
+    std::fs::set_permissions(&upkeep, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let from_upkeep = Some(vec![("U".to_string(), From::Upkeep)]);
+    assert_eq!(names(), from_upkeep);
+    let says = |code: &str| std::fs::write(&helper, format!("import sys\nassert sys.argv[1:] == ['waiting']\n{code}\n")).unwrap();
+    says(r#"print('{"checked": 5.5, "ready": [], "manual": [{"name": "R", "latest": "2"}]}')"#);
+    assert_eq!(names(), Some(vec![("R".to_string(), From::RollCall)]));
+    says(r#"print('{"checked": 5, "ready": [], "manual": []}')"#);
+    assert_eq!(names(), Some(vec![]), "skipped in Roll Call, so not shown from Upkeep either");
+    says(r#"print('{"checked": 0, "ready": [], "manual": []}')"#);
+    assert_eq!(names(), from_upkeep, "never used");
+    says("sys.exit(2)");
+    assert_eq!(names(), from_upkeep, "too old to know the command");
+    says("sys.exit(1)");
+    assert_eq!(names(), None, "a failed read keeps what was known");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 #[test]
 fn faces() {
@@ -157,7 +220,9 @@ fn faces() {
     assert!(face(&d).is_none());
     d.github = vec![update("PCSX2", "2.8")];
     let f = face(&d).unwrap();
-    assert!(f.contains(">PCSX2<") && f.contains(">2.8<"));
+    assert!(f.contains(">PCSX2<") && f.contains(">2.8<") && f.contains(">Upkeep<"));
+    d.github[0].from = From::RollCall;
+    assert!(face(&d).unwrap().contains(">Roll Call<"));
     d.github = vec![update("PCSX2", "2.8"), update("Yorae", "1.1")];
     let f = face(&d).unwrap();
     assert!(f.contains(">2<") && f.contains(">updates<"));
