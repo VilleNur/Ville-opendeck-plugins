@@ -1,5 +1,6 @@
 use super::*;
 use std::io::{BufRead, BufReader};
+use std::path::Path;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, Ordering};
 pub static ENABLE: AtomicU8 = AtomicU8::new(0);
@@ -549,7 +550,7 @@ pub fn press(k: &mut Key, d: &mut Data, held: bool) {
             (0..MSG).for_each(|i| clear(k, i))
         }
         // Asked for by name: with no app updates to look for, packages also when they are off.
-        "check" => check_updates(on(&k.s, "updates") || !shows_apps(k), shows_apps(k)),
+        "check" => check_updates((on(&k.s, "updates") || !shows_apps(k)) && !d.absent[UPD], shows_apps(k)),
         "none" => {}
         _ => {
             let n = match action {
@@ -580,7 +581,7 @@ pub fn press(k: &mut Key, d: &mut Data, held: bool) {
                 github::open(from);
             } else if action == "latest" {
                 // Nothing waiting: look for new updates instead.
-                check_updates(on(&k.s, "updates"), shows_apps(k));
+                check_updates(on(&k.s, "updates") && !d.absent[UPD], shows_apps(k));
             }
         }
     }
@@ -630,9 +631,37 @@ pub fn note_running(d: &mut Data, up: [bool; MSG], t: i64) {
         d.off[i] = d.missing[i].is_some_and(|since| t - since >= OFF_AFTER);
     }
 }
+/// Which sources' apps aren't on this computer. One that runs is here, however it was installed.
+pub fn absent(up: [bool; MSG], installed: impl Fn(usize) -> bool) -> [bool; 4] {
+    std::array::from_fn(|i| !up.get(i).is_some_and(|u| *u) && !installed(i))
+}
+/// Whether a source's launcher, or Cachy-Update's command, can be found.
+pub fn installed(i: usize) -> bool {
+    let list = |var: &str, default: &str| std::env::var(var).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| default.into());
+    let home = std::env::var("HOME").unwrap_or_default();
+    if i == UPD {
+        return format!("{}:/usr/bin:{home}/.local/bin", list("PATH", "")).split(':').any(|d| Path::new(d).join("arch-update").is_file());
+    }
+    let own = list("XDG_DATA_HOME", &format!("{home}/.local/share"));
+    let all = list("XDG_DATA_DIRS", "/usr/local/share:/usr/share");
+    format!("{own}:{all}:/usr/share:{own}/flatpak/exports/share:/var/lib/flatpak/exports/share")
+        .split(':')
+        .any(|d| Path::new(d).join("applications").join(APPS[i].0).exists())
+}
+/// Until 1.5 this plugin's frames had slightly other colours than those of the other plugins.
+pub fn shared_colours(mut s: Value) -> Value {
+    let new = match s["accent"].as_str() {
+        Some("#65e7bd") => "#6bdcca",
+        Some("#ffba64") => "#ffbf56",
+        Some("#c7a6ff") => "#c2a2ff",
+        _ => return s,
+    };
+    s["accent"] = new.into();
+    s
+}
 /// Whether the key should say that this source's app isn't running.
 fn is_off(k: &Key, d: &Data, i: usize) -> bool {
-    i < MSG && d.off[i] && on(&k.s, IDS[i]) && on(&k.s, "off")
+    i < MSG && !d.absent[i] && d.off[i] && on(&k.s, IDS[i]) && on(&k.s, "off")
 }
 fn raise_script(needle: &str, pids: &[u32]) -> String {
     let pids = pids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
@@ -709,20 +738,20 @@ fn status(k: &Key, d: &Data) -> &'static str {
         if health == 2 { "Listen error" } else { "Connecting" }
     } else if (0..MSG).any(|i| is_off(k, d, i)) {
         "Not running"
-    } else if on(&k.s, "updates") && d.failed {
+    } else if on(&k.s, "updates") && !d.absent[UPD] && d.failed {
         "Check failed"
-    } else if on(&k.s, "updates") && d.stale {
+    } else if on(&k.s, "updates") && !d.absent[UPD] && d.stale {
         "Check stale"
     } else {
         "Alerts"
     }
 }
-/// The key would only say "Quiet" (mail in the corner doesn't count), so GitHub updates may use it. With *Hide
-/// empty rows* off it always shows its rows and is never quiet.
 /// Whether app updates can show on this key at all.
 fn shows_apps(k: &Key) -> bool {
     on(&k.s, "github") && on_false(&k.s, "hide")
 }
+/// The key would only say "Quiet" (mail in the corner doesn't count), so GitHub updates may use it. With *Hide
+/// empty rows* off it always shows its rows and is never quiet.
 fn quiet(k: &Key, d: &Data) -> bool {
     shows_apps(k) && latest_row(k, d).is_none() && status(k, d) == "Alerts"
 }
@@ -731,10 +760,10 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
     let latest = latest_row(k, d);
     let names = ["WhatsApp", "Telegram", "Mail", "Cachy"];
     let short = ["WA", "TG", "ML", "OS"];
-    let colors = ["#54e6a1", "#59c1ff", "#ffb35c", "#b7a0ff"];
+    let colors = ["#6bdcca", "#60bfff", "#ffbf56", "#c2a2ff"]; // Mint, Sky, Amber and Lilac of all the plugins
     let mut body = String::new();
     let mut rows: Vec<_> = (0..4)
-        .filter(|&i| on(&k.s, IDS[i]))
+        .filter(|&i| on(&k.s, IDS[i]) && (!d.absent[i] || c[i] > 0))
         .filter(|&i| is_off(k, d, i) || !in_corner(k, i) && (!on_false(&k.s, "hide") || c[i] > 0))
         .collect();
     let corner = if c[MAIL] > 0 && in_corner(k, MAIL) { corner(k, c[MAIL], colors[MAIL]) } else { String::new() };
@@ -746,7 +775,15 @@ pub fn draw(k: &Key, d: &Data, t: i64) -> String {
         {
             return on_top(face, &corner);
         }
-        return on_top(card(status, if checking { "Checking" } else { "Quiet" }, "", "#7cd9cc", !corner.is_empty()), &corner);
+        let none = (0..4).all(|i| d.absent[i] || !on(&k.s, IDS[i])) && !shows_apps(k);
+        let word = if checking {
+            "Checking"
+        } else if none {
+            "No apps"
+        } else {
+            "Quiet"
+        };
+        return on_top(card(status, word, "", "#6bdcca", !corner.is_empty()), &corner);
     }
     let layout = opt(&k.s, "layout", "rows");
     if layout == "focus"
@@ -1016,6 +1053,40 @@ fn says_when_an_app_is_off() {
     note_running(&mut d, [true, true, false], 175);
     assert_eq!(d.off, [false; MSG]);
 }
+#[test]
+fn leaves_out_apps_that_are_not_installed() {
+    let _turn = FACE.lock().unwrap();
+    HEALTH.store(1, Ordering::Relaxed);
+    assert_eq!(absent([false, true, false], |i| i == MAIL), [true, false, false, true], "one that runs is here");
+    // A computer with only Telegram, which isn't running, and no Cachy-Update.
+    let mut d = Data { off: [true; MSG], stale: true, failed: true, absent: [true, false, true, true], ..Default::default() };
+    let mut k = Key { s: serde_json::json!({}), ..Default::default() };
+    let face = draw(&k, &d, 160);
+    assert!(face.contains(">Telegram<") && face.contains(">off<") && face.contains(">Not running<"));
+    assert!(!face.contains(">WhatsApp<") && !face.contains(">Mail<") && !face.contains(">Cachy<"));
+    d.off = [true, false, true];
+    assert!(draw(&k, &d, 160).contains(">Alerts<"), "no old check of a program that isn't there");
+    // An alert still counts, wherever it came from.
+    k.events[WA] = vec![150];
+    assert!(draw(&k, &d, 160).contains(">WhatsApp<"));
+    k.events[WA].clear();
+    d.absent = [true; 4];
+    assert!(draw(&k, &d, 160).contains(">No apps<"));
+}
+#[test]
+fn frames_have_the_shared_colours() {
+    let of = |c: &str| shared_colours(serde_json::json!({"accent": c, "tap": "wa"}));
+    assert_eq!(of("#65e7bd"), serde_json::json!({"accent": "#6bdcca", "tap": "wa"}));
+    assert_eq!(of("#60bfff")["accent"], "#60bfff");
+    assert_eq!(shared_colours(serde_json::json!({})), serde_json::json!({}));
+}
+/// `DECK_TEST_INSTALLED=1111`: which of ZapFast, Telegram, MailCraft and Cachy-Update are on this computer.
+#[test]
+fn live_installed() {
+    if let Ok(v) = std::env::var("DECK_TEST_INSTALLED") {
+        assert_eq!([0, 1, 2, 3].map(|i| if installed(i) { '1' } else { '0' }).iter().collect::<String>(), v);
+    }
+}
 /// `DECK_TEST_RUNNING=110`: which of ZapFast, Telegram and MailCraft run right now.
 #[test]
 fn live_running() {
@@ -1148,7 +1219,7 @@ fn mail_faces() {
         let quiet = Data { updates: Some(0), ..Default::default() };
         let stale = || Data { updates: Some(3), stale: true, ..Default::default() };
         let mut framed = mail_key(style, vec![1; 2], mail(12));
-        framed.s["accent"] = "#65e7bd".into();
+        framed.s["accent"] = "#6bdcca".into();
         let mut git = mail_key(style, vec![], mail(3));
         git.s["github"] = true.into();
         let faces = [

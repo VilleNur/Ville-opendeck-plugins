@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
-use deck_sdk::{Deck, EventExt, svg_data_uri, xml_escape};
+use deck_sdk::{Deck, EventExt, key, svg_data_uri, xml_escape};
 use serde_json::Value;
 
 const ALERT_FROM: (u8, u8, u8) = (0xFF, 0xF1, 0x3B); // very bright yellow
@@ -75,28 +75,16 @@ fn focus_game(id: &str, pids: &[u32]) -> Result<(), String> {
     let name = format!("deckplugins-bosstimer-focus-{}-{}", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed));
     let file = deck_sdk::runtime_dir().ok_or("XDG_RUNTIME_DIR isn't set")?.join(format!("{name}.js"));
     std::fs::write(&file, focus_script(id, pids)).map_err(|e| e.to_string())?;
-    let call = |path: &str, interface: &str, method: &str, args: &[&str]| kwin(&conn, path, interface, method, args);
+    let call = |path: &str, interface: &str, method: &str, args: &[&str]| deck_sdk::kwin::ask(&conn, path, interface, method, args);
     let done = deck_sdk::kwin::run(&call, &file.to_string_lossy(), &name);
     // KWin reads and runs the file after `run` returns; clean up once it has.
     let names = done.clone().unwrap_or_default();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(3));
-        deck_sdk::kwin::unload(&|path, interface, method, args| kwin(&conn, path, interface, method, args), &names);
+        deck_sdk::kwin::unload(&|path, interface, method, args| deck_sdk::kwin::ask(&conn, path, interface, method, args), &names);
         let _ = std::fs::remove_file(file);
     });
     done.map(drop)
-}
-
-/// A call to KWin for `deck_sdk::kwin`.
-fn kwin(conn: &zbus::Connection, path: &str, interface: &str, method: &str, args: &[&str]) -> Result<String, String> {
-    let to = Some("org.kde.KWin");
-    let reply = match args {
-        [] => zbus::block_on(conn.call_method(to, path, Some(interface), method, &())),
-        [a] => zbus::block_on(conn.call_method(to, path, Some(interface), method, &(a,))),
-        [a, b, ..] => zbus::block_on(conn.call_method(to, path, Some(interface), method, &(a, b))),
-    };
-    let body = reply.map_err(|e| e.to_string())?.body();
-    Ok(body.deserialize::<i32>().map(|n| n.to_string()).or_else(|_| body.deserialize::<String>()).unwrap_or_default())
 }
 
 /// Hold: switch to the game if it is running, otherwise start it.
@@ -297,13 +285,6 @@ fn next_wait(instances: &HashMap<String, Instance>) -> Duration {
         }
     }
     wait
-}
-
-fn key(ctx: &Value) -> String {
-    match ctx {
-        Value::String(s) => s.clone(),
-        other => other.to_string(),
-    }
 }
 
 fn in_flash_window(cfg: Config, rel: i64) -> bool {

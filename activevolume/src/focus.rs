@@ -23,6 +23,11 @@ fn names() -> (String, String) {
     }
 }
 
+/// What this copy of the plugin calls its files.
+pub fn instance_name() -> String {
+    names().1
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct WindowInfo {
     pub pid: u32,
@@ -78,18 +83,6 @@ fn serve(bus: zbus::connection::Builder<'static>, on_focus: Box<dyn Fn(WindowInf
 
 static LOADS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// A call to KWin for `deck_sdk::kwin`.
-fn kwin(conn: &Connection, path: &str, interface: &str, method: &str, args: &[&str]) -> Result<String, String> {
-    let to = Some("org.kde.KWin");
-    let reply = match args {
-        [] => block_on(conn.call_method(to, path, Some(interface), method, &())),
-        [a] => block_on(conn.call_method(to, path, Some(interface), method, &(a,))),
-        [a, b, ..] => block_on(conn.call_method(to, path, Some(interface), method, &(a, b))),
-    };
-    let body = reply.map_err(|e| e.to_string())?.body();
-    Ok(body.deserialize::<i32>().map(|n| n.to_string()).or_else(|_| body.deserialize::<String>()).unwrap_or_default())
-}
-
 /// (Re)load the KWin script. Safe to call again if focus events stop arriving.
 ///
 /// Every load uses a script name of its own. KWin can keep a dead copy
@@ -103,7 +96,7 @@ fn load_from(conn: &Connection, dir: &std::path::Path) -> Result<(), String> {
     let (bus, base) = names();
     let state = dir.join(format!("{base}.loaded"));
 
-    let call = |path: &str, interface: &str, method: &str, args: &[&str]| kwin(conn, path, interface, method, args);
+    let call = |path: &str, interface: &str, method: &str, args: &[&str]| deck_sdk::kwin::ask(conn, path, interface, method, args);
 
     // Unload what earlier runs (and the old fixed name) left behind.
     let old = std::fs::read_to_string(&state).unwrap_or_default();

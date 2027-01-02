@@ -41,6 +41,8 @@ struct Data {
     /// Message apps that aren't running, and when each was first seen missing.
     off: [bool; alerts::MSG],
     missing: [Option<i64>; alerts::MSG],
+    /// Sources whose app isn't installed: the key leaves them out.
+    absent: [bool; 4],
     /// Waiting GitHub updates, and the ones hidden on the key.
     github: Vec<github::Update>,
     hidden: Vec<String>,
@@ -216,7 +218,7 @@ fn main() {
                     "willAppear" | "didReceiveSettings" => {
                         let k = keys.entry(id.clone()).or_insert_with(|| away.remove(&id).unwrap_or_else(|| new_key(&data, &id)));
                         k.ctx = e.context();
-                        k.s = e.settings();
+                        k.s = alerts::shared_colours(e.settings());
                         k.last.clear();
                         next = 0;
                         for (i, key) in alerts::IDS[..alerts::MSG].iter().enumerate() {
@@ -291,8 +293,9 @@ fn main() {
             github::look_if_saved();
             let old = data.updates;
             updates(&mut data, t);
+            let up = alerts::running();
+            data.absent = alerts::absent(up, alerts::installed);
             if mask != 0 {
-                let up = alerts::running();
                 // MailCraft started or quit: its tray icon came or went with it.
                 if up[alerts::MAIL] != data.missing[alerts::MAIL].is_none() {
                     let _ = look.send(Duration::ZERO);

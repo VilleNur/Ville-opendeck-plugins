@@ -9,7 +9,7 @@ name = "opendeck-activevolume"
 path = "src/main.rs"
 
 [dependencies]
-deck-sdk = { path = "../sdk" }
+deck-sdk = { path = "../sdk", features = ["zbus"] }
 serde_json.workspace = true
 base64.workspace = true
 zbus = { version = "6", default-features = false, features = ["default-rt", "service"] }

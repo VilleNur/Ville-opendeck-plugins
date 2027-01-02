@@ -22,7 +22,7 @@
 		<div id="statusText" class="muted">Waiting for plugin…</div>
 	</div>
 	<p class="muted">Turn: volume · Press dial or tap strip: mute · Hold the dial or long-touch the strip: make the next device the default (● marks the current one).</p>
-<details class="box"><summary>Appearance</summary><div class="row"><label for="accent">Key frame / dial title</label><select data-option id="accent"><option value="">Original</option><option value="#6bdcca">Mint</option><option value="#60bfff">Sky</option><option value="#c2a2ff">Lilac</option><option value="#ffbf56">Amber</option><option value="#f4f7ff">White</option></select></div><div class="row"><label for="font">Key text</label><select data-option id="font"><option value="">Original</option><option value="sans">Noto Sans</option><option value="mono">Noto Sans Mono</option></select></div></details>
+<details class="box"><summary>Appearance</summary><div class="row"><label for="accent">Key frame / dial title</label><select data-option id="accent"><option value="">Original</option><option value="#6bdcca">Mint</option><option value="#60bfff">Sky</option><option value="#c2a2ff">Lilac</option><option value="#ffbf56">Amber</option><option value="#f4f7ff">White</option></select></div><div class="row"><label for="font">Key text</label><select data-option id="font"><option value="">Original</option><option value="mono">Noto Sans Mono</option></select></div></details>
 <script>
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
 function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionInfo) {
@@ -30,6 +30,7 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionIn
 	const context = actionInfo.context;
 	const action = actionInfo.action;
 	let settings = actionInfo.payload.settings || {};
+	if (settings.font === "sans") settings.font = ""; // the same as Original, no longer a choice
 	const ws = new WebSocket("ws://localhost:" + port);
  for(const el of document.querySelectorAll("[data-option]")){
    const k=el.id, flag=el.type==="checkbox";

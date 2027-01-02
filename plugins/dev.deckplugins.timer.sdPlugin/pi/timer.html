@@ -126,7 +126,6 @@
 	</select></div>
 	<div class="row"><label for="font">Key text</label><select id="font" data-default="">
 		<option value="">Original</option>
-		<option value="sans">Noto Sans</option>
 		<option value="mono">Noto Sans Mono</option>
 	</select></div>
 	</details>
@@ -136,6 +135,7 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionIn
 	actionInfo = JSON.parse(actionInfo);
 	const { context, action } = actionInfo;
 	const settings = actionInfo.payload.settings || {};
+	if (settings.font === "sans") settings.font = ""; // the same as Original, no longer a choice
 	const ws = new WebSocket("ws://localhost:" + port);
 	ws.onopen = () => ws.send(JSON.stringify({ event: registerEvent, uuid }));
 	const showCustom = () => {

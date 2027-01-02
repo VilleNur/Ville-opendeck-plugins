@@ -782,12 +782,12 @@ pub fn minutes_between(a: &str, b: &str) -> i64 {
     (day_number(b) - day_number(a)) * 24 * 60 + minutes_of(b) - minutes_of(a)
 }
 
-/// Days from 1970-01-01 to a "YYYY-MM-DD…" date.
 /// Unix time of "2026-12-28T10:00:00+02:00". The last days of year 9999 mean "no end".
 pub fn timestamp(s: &str) -> Option<i64> {
     if s.starts_with("9999-") { Some(i64::MAX / 2) } else { s.parse::<jiff::Timestamp>().ok().map(|t| t.as_second()) }
 }
 
+/// Days from 1970-01-01 to a "YYYY-MM-DD…" date.
 fn day_number(date: &str) -> i64 {
     let day: Option<jiff::civil::Date> = date.get(..10).and_then(|d| d.parse().ok());
     day.map_or(0, |d| d.duration_since(jiff::civil::date(1970, 1, 1)).as_hours() / 24)

@@ -6,6 +6,19 @@
 /// A call to KWin: path, interface, method and text arguments. The answer is text too: a number, or what `Introspect` says.
 pub type Call<'a> = &'a dyn Fn(&str, &str, &str, &[&str]) -> Result<String, String>;
 
+/// A [`Call`] over a D-Bus connection that is already open.
+#[cfg(feature = "zbus")]
+pub fn ask(conn: &zbus::Connection, path: &str, interface: &str, method: &str, args: &[&str]) -> Result<String, String> {
+    let to = Some("org.kde.KWin");
+    let reply = match args {
+        [] => zbus::block_on(conn.call_method(to, path, Some(interface), method, &())),
+        [a] => zbus::block_on(conn.call_method(to, path, Some(interface), method, &(a,))),
+        [a, b, ..] => zbus::block_on(conn.call_method(to, path, Some(interface), method, &(a, b))),
+    };
+    let body = reply.map_err(|e| e.to_string())?.body();
+    Ok(body.deserialize::<i32>().map(|n| n.to_string()).or_else(|_| body.deserialize::<String>()).unwrap_or_default())
+}
+
 const SCRIPTING: &str = "org.kde.kwin.Scripting";
 /// Each try takes one number, so this is how many may be stuck.
 const TRIES: usize = 10;

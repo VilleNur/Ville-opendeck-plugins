@@ -27,7 +27,7 @@
 	<div class="row"><label for="back">Back to first page</label><div class="inline"><input type="number" id="back" min="0" max="600" /><span class="muted">s after last turn (0 = off; ignored while auto-cycling)</span></div></div>
 	<p class="muted">Dial: turn to change page, press for the first page, tap the strip for the next page, long-touch to reset the peaks.<br />
 	Key: press for the next page, hold to reset the peaks.</p>
-<details class="box"><summary>Appearance</summary><div class="row"><label for="accent">Key frame / dial title</label><select data-option id="accent"><option value="">Original</option><option value="#6bdcca">Mint</option><option value="#60bfff">Sky</option><option value="#c2a2ff">Lilac</option><option value="#ffbf56">Amber</option><option value="#f4f7ff">White</option></select></div><div class="row"><label for="font">Key text</label><select data-option id="font"><option value="">Original</option><option value="sans">Noto Sans</option><option value="mono">Noto Sans Mono</option></select></div></details>
+<details class="box"><summary>Appearance</summary><div class="row"><label for="accent">Key frame / dial title</label><select data-option id="accent"><option value="">Original</option><option value="#6bdcca">Mint</option><option value="#60bfff">Sky</option><option value="#c2a2ff">Lilac</option><option value="#ffbf56">Amber</option><option value="#f4f7ff">White</option></select></div><div class="row"><label for="font">Key text</label><select data-option id="font"><option value="">Original</option><option value="mono">Noto Sans Mono</option></select></div></details>
 <script>
 const VIEWS = [
 	["overview", "Overview (CPU, GPU, RAM, VRAM)"],
@@ -46,6 +46,7 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionIn
 	actionInfo = JSON.parse(actionInfo);
 	const context = actionInfo.context;
 	let settings = actionInfo.payload.settings || {};
+	if (settings.font === "sans") settings.font = ""; // the same as Original, no longer a choice
 	const ws = new WebSocket("ws://localhost:" + port);
  for(const el of document.querySelectorAll("[data-option]")){
    const k=el.id, flag=el.type==="checkbox";

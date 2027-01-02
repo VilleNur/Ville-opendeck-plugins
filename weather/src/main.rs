@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use deck_sdk::{Deck, EventExt, svg_data_uri, xml_escape};
+use deck_sdk::{Deck, EventExt, key, svg_data_uri, xml_escape};
 use serde_json::{Value, json};
 
 use api::{Nowcast, PrecipKind, Query, Weather};
@@ -268,13 +268,6 @@ struct App {
     home: Arc<Home>,
     feeds: Arc<Feeds>,
     radars: Arc<Radars>,
-}
-
-fn key(ctx: &Value) -> String {
-    match ctx {
-        Value::String(s) => s.clone(),
-        other => other.to_string(),
-    }
 }
 
 // ---------- formatting ----------

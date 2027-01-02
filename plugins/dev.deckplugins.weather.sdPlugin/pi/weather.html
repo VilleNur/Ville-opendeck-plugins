@@ -159,19 +159,21 @@ function connectElgatoStreamDeckSocket(port, uuid, registerEvent, info, actionIn
 	// The dial has other defaults and words for these two.
 	$("dialBack").addEventListener("change", () => { page.settings.back = $("dialBack").value; page.change(); });
 	$("dialHold").addEventListener("change", () => { page.settings.hold = $("dialHold").value; page.change(); });
-	$("place").addEventListener("change", () => { page.settings.place = $("place").value.trim(); page.change(); });
+	let named = false; // typed here, perhaps before the coordinates
+	$("place").addEventListener("change", () => { named = true; page.settings.place = $("place").value.trim(); page.change(); });
 	const setCoords = () => {
 		const lat = parseFloat($("lat").value.replace(",", ".")), lon = parseFloat($("lon").value.replace(",", "."));
 		if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return;
 		const s = page.settings;
 		s.lat = lat; s.lon = lon;
 		delete s.country; delete s.region; // those of the old place
-		s.place ??= "";
+		if (!named) s.place = ""; // so is the name
 		page.change();
 	};
 	$("lat").addEventListener("change", setCoords);
 	$("lon").addEventListener("change", setCoords);
 	page.search("search", "go", "results", (c) => {
+		named = false;
 		// A place outside Finland has no region.
 		Object.assign(page.settings, { lat: c.lat, lon: c.lon, place: c.name, country: c.country, region: c.region });
 	});

@@ -5,12 +5,13 @@
 mod audio;
 mod focus;
 mod icons;
+mod locks;
 
 use std::collections::HashMap;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use deck_sdk::{Deck, EventExt, xml_escape};
+use deck_sdk::{Deck, EventExt, key, xml_escape};
 use serde_json::{Value, json};
 
 use audio::{Device, DeviceKind, Stream};
@@ -168,6 +169,7 @@ enum Gesture {
 
 struct App {
     deck: Deck,
+    locks: locks::Locks,
     instances: HashMap<String, Instance>,
     focused: Option<WindowInfo>,
     previous: Option<WindowInfo>,
@@ -180,13 +182,6 @@ struct App {
     speaker_icon: String,
     mic_icon: String,
     focus_error: Option<String>,
-}
-
-fn key(ctx: &Value) -> String {
-    match ctx {
-        Value::String(s) => s.clone(),
-        other => other.to_string(),
-    }
 }
 
 /// Normalise names for loose matching: "org.mozilla.firefox" → "firefox".
@@ -333,7 +328,6 @@ impl App {
         }
     }
 
-    /// The window an app instance controls right now, and the indexes of its streams.
     /// The window (or stand-in for a favourite) and stream indexes of a choice.
     fn choice_target(&self, c: &Choice) -> (Option<WindowInfo>, Vec<u32>) {
         match c {
@@ -370,6 +364,7 @@ impl App {
         }
     }
 
+    /// The window an app instance controls right now, and the indexes of its streams.
     fn target(&self, inst: &Instance) -> (Option<WindowInfo>, Vec<u32>, Status) {
         let ids = |v: Vec<&Stream>| v.iter().map(|s| s.index).collect::<Vec<_>>();
         match &inst.mode {
@@ -809,8 +804,13 @@ impl App {
                 inst.mode = Mode::Normal;
             }
         }
+        self.keep_locks();
         self.note_audio_owner();
         self.render_all();
+    }
+
+    fn keep_locks(&mut self) {
+        self.locks.keep(self.instances.iter().map(|(ctx, i)| (ctx.as_str(), i.locked.as_ref())));
     }
 
     fn pi_status(&mut self, ctx: &str) {
@@ -850,14 +850,15 @@ impl App {
         match ev.event() {
             "willAppear" => {
                 let action = ev.action().to_string();
+                let kind = Kind::from_action(&action);
                 let inst = Instance {
                     context: ev.context(),
-                    kind: Kind::from_action(&action),
+                    kind,
                     action,
                     controller: ev.controller().to_string(),
                     settings: ev.settings(),
                     last_render: String::new(),
-                    locked: None,
+                    locked: if kind == Kind::App { self.locks.get(&ctx) } else { None },
                     mode: Mode::Normal,
                     press_at: None,
                 };
@@ -1016,6 +1017,7 @@ fn main() {
 
     let mut app = App {
         deck,
+        locks: locks::Locks::saved(),
         instances: HashMap::new(),
         focused: None,
         previous: None,
@@ -1049,7 +1051,10 @@ fn main() {
             Duration::from_secs(30)
         };
         match rx.recv_timeout(timeout) {
-            Ok(Msg::Deck(ev)) => app.handle_deck(ev),
+            Ok(Msg::Deck(ev)) => {
+                app.handle_deck(ev);
+                app.keep_locks();
+            }
             Ok(Msg::Focus(w)) => {
                 if app.focused.as_ref() != Some(&w) {
                     push_recent(&mut app.recent, &w);
@@ -1206,6 +1211,7 @@ mod tests {
         let (deck, sent) = Deck::unconnected();
         let mut app = App {
             deck,
+            locks: Default::default(),
             instances: HashMap::new(),
             focused: None,
             previous: None,
@@ -1256,6 +1262,46 @@ mod tests {
         send(&mut app, "dialDown", 0);
         send(&mut app, "dialUp", 0);
         assert!(matches!(&app.instances["d"].mode, Mode::Brief { choice: Choice::Fav(f), .. } if f == "b"));
+    }
+
+    #[test]
+    fn a_lock_survives_a_change_of_profile() {
+        let (deck, _sent) = Deck::unconnected();
+        let mut app = App {
+            deck,
+            locks: Default::default(),
+            instances: HashMap::new(),
+            focused: None,
+            previous: None,
+            recent: Vec::new(),
+            streams: Vec::new(),
+            outputs: Vec::new(),
+            inputs: Vec::new(),
+            icons: icons::Icons::new(),
+            speaker_icon: String::new(),
+            mic_icon: String::new(),
+            focus_error: None,
+        };
+        let mut send = |event: &str, action: &str| {
+            app.handle_deck(
+                json!({"event": event, "action": action, "context": "d", "payload": {"controller": "Encoder", "settings": {}}}),
+            );
+            if event == "willAppear" && action == "dial" && app.instances["d"].locked.is_none() {
+                app.instances.get_mut("d").unwrap().locked = Some(Choice::Fav("Music".into()));
+            }
+            app.keep_locks();
+            app.instances.get("d").map(|i| i.locked.is_some())
+        };
+        assert_eq!(send("willAppear", "dial"), Some(true));
+        assert_eq!(send("willDisappear", "dial"), None);
+        assert!(matches!(app.locks.get("d"), Some(Choice::Fav(f)) if f == "Music"));
+        // Another kind of dial in that place has no lock, and ends the old one.
+        app.handle_deck(
+            json!({"event": "willAppear", "action": OUT_ACTION, "context": "d", "payload": {"controller": "Encoder", "settings": {}}}),
+        );
+        assert!(app.instances["d"].locked.is_none());
+        app.keep_locks();
+        assert!(app.locks.get("d").is_none());
     }
 
     #[test]

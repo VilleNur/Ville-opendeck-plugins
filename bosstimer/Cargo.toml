@@ -9,7 +9,7 @@ name = "opendeck-bosstimer"
 path = "src/main.rs"
 
 [dependencies]
-deck-sdk = { path = "../sdk" }
+deck-sdk = { path = "../sdk", features = ["zbus"] }
 serde_json.workspace = true
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 zbus = { version = "6", default-features = false, features = ["default-rt"] }

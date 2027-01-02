@@ -16,8 +16,8 @@ document.getElementById("riskRules").innerHTML = `
 `;
 
 document.getElementById("look").innerHTML = `
-	<div class="row"><label for="accent">Frame</label><select data-option id="accent"><option value="">None</option><option value="#6bdcca">Mint</option><option value="#60bfff">Sky</option><option value="#c2a2ff">Lilac</option><option value="#ffbf56">Amber</option><option value="#f4f7ff">White</option></select></div>
-	<div class="row"><label for="font">Text</label><select data-option id="font"><option value="">Normal</option><option value="mono">Noto Sans Mono</option></select></div>`;
+	<div class="row"><label for="accent">Key frame</label><select data-option id="accent"><option value="">None</option><option value="#6bdcca">Mint</option><option value="#60bfff">Sky</option><option value="#c2a2ff">Lilac</option><option value="#ffbf56">Amber</option><option value="#f4f7ff">White</option></select></div>
+	<div class="row"><label for="font">Key text</label><select data-option id="font"><option value="">Original</option><option value="mono">Noto Sans Mono</option></select></div>`;
 
 const $ = (id) => document.getElementById(id);
 
@@ -107,7 +107,7 @@ function openPage(port, uuid, registerEvent, actionInfo, show) {
 		}
 		for (const el of document.querySelectorAll("[data-on]")) el.hidden = page.dial !== (el.dataset.on === "dial");
 		// On a dial the colour goes to the title, and the text is the strip's own.
-		document.querySelector("label[for=accent]").textContent = page.dial ? "Title colour" : "Frame";
+		document.querySelector("label[for=accent]").textContent = page.dial ? "Title colour" : "Key frame";
 		$("font").closest(".row").hidden = page.dial;
 		show(page.settings, page);
 	};

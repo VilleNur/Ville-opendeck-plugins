@@ -675,6 +675,8 @@ struct Instance {
 struct App {
     deck: Deck,
     instances: HashMap<String, Instance>,
+    /// The page each key or dial was on when another profile took its place.
+    left_on: HashMap<String, usize>,
     sampler: Sampler,
     snap: Snapshot,
     history: History,
@@ -771,10 +773,7 @@ impl App {
     }
 
     fn handle(&mut self, ev: Value) {
-        let ctx = match &ev["context"] {
-            Value::String(s) => s.clone(),
-            other => other.to_string(),
-        };
+        let ctx = deck_sdk::key(&ev["context"]);
         match ev.event() {
             "systemDidWakeUp" => {
                 self.last_sample = None;
@@ -788,7 +787,7 @@ impl App {
                         context: ev.context(),
                         controller: ev.controller().to_string(),
                         settings: ev.settings(),
-                        page: 0,
+                        page: self.left_on.remove(&ctx).unwrap_or(0),
                         last_input: Instant::now(),
                         last_page_change: Instant::now(),
                         press_at: None,
@@ -802,7 +801,9 @@ impl App {
                 self.render(&ctx);
             }
             "willDisappear" => {
-                self.instances.remove(&ctx);
+                if let Some(i) = self.instances.remove(&ctx) {
+                    self.left_on.insert(ctx, i.page);
+                }
             }
             "didReceiveSettings" => {
                 if let Some(i) = self.instances.get_mut(&ctx) {
@@ -923,6 +924,7 @@ fn main() {
     let mut app = App {
         deck,
         instances: HashMap::new(),
+        left_on: HashMap::new(),
         sampler: Sampler::new(),
         snap: Snapshot::default(),
         history: History::default(),
@@ -977,6 +979,7 @@ mod tests {
         let mut app = App {
             deck,
             instances: HashMap::new(),
+            left_on: HashMap::new(),
             sampler: Sampler::with_batteries(vec![mouse]),
             snap: Snapshot::default(),
             history: History::default(),
@@ -995,6 +998,12 @@ mod tests {
             app.sample();
             sent.try_iter().for_each(drop);
         }
+        // Back from another profile, it is still on the page it was left on.
+        app.handle(event("dialRotate"));
+        app.handle(event("willDisappear"));
+        sent.try_iter().for_each(drop);
+        app.handle(event("willAppear"));
+        assert!(sent.try_iter().collect::<String>().contains("Mouse"));
     }
 
     #[test]
@@ -1007,6 +1016,7 @@ mod tests {
         let mut app = App {
             deck,
             instances: HashMap::new(),
+            left_on: HashMap::new(),
             sampler: Sampler::with_nvme(dir.clone()),
             snap: Snapshot::default(),
             history: History::default(),

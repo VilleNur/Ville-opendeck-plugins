@@ -248,6 +248,14 @@ impl EventExt for Value {
 }
 
 /// Escape text for inclusion in SVG/XML.
+/// A key's or dial's context as text, to find it by.
+pub fn key(ctx: &Value) -> String {
+    match ctx {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
 pub fn xml_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {

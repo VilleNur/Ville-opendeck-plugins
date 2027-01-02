@@ -114,7 +114,7 @@ One key for "is there anything new?". It counts new messages from three apps and
 | Mail | New mail | [MailCraft](https://github.com/UCSLabs/mailcraft) |
 | Updates | Waiting system updates | [Arch-Update](https://github.com/Antiz96/arch-update) ([Cachy-Update](https://github.com/CachyOS/cachy-update) on CachyOS) |
 
-These are other people's projects, and have nothing to do with this one. The key was made for exactly these programs, and other WhatsApp or mail apps don't work with it. Untick the ones you don't use under *Sources*. When nothing waits, the key says **Quiet**.
+These are other people's projects, and have nothing to do with this one. The key was made for exactly these programs, and other WhatsApp or mail apps don't work with it. Those that aren't installed are left out, and you can untick others under *Sources*. When nothing waits, the key says **Quiet**.
 
 A tap shows the app with the latest message, starts the updates, or checks for package and app updates when it is quiet. Holding clears the counts. Both can be changed, as can the layout, how long the key flashes, and whether old alerts expire.
 
@@ -148,7 +148,7 @@ The plugin has three actions. The main one controls the app you are looking at: 
 | Hold the dial (½ s) / tap strip | Mute / unmute |
 | Long-touch strip | Reset to 100% and unmute |
 
-In the picker, turn to choose. **Press** controls that app until the dial has been idle for 5 s. **Hold** locks onto it, so focus changes don't move the dial. Pick *Follow focus* to unlock. The lock also ends when that app quits. On a key, a press mutes and a hold locks or unlocks the app shown.
+In the picker, turn to choose. **Press** controls that app until the dial has been idle for 5 s. **Hold** locks onto it, so focus changes don't move the dial. Pick *Follow focus* to unlock. The lock stays when you change profile or restart OpenDeck. The lock also ends when that app quits. On a key, a press mutes and a hold locks or unlocks the app shown.
 
 The touch strip shows the app's icon, its name, the volume and a bar. A small line at the bottom says *focused app*, *last app with sound*, *locked*, *not playing audio* or *focus tracking failed*. A lock icon appears in the top-right corner while locked.
 

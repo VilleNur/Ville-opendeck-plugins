@@ -203,6 +203,7 @@ dependencies = [
  "libc",
  "serde_json",
  "tungstenite",
+ "zbus",
 ]
 
 [[package]]
@@ -1221,7 +1222,7 @@ dependencies = [
 
 [[package]]
 name = "weather"
-version = "2.8.2"
+version = "2.8.3"
 dependencies = [
  "deck-sdk",
  "jiff",

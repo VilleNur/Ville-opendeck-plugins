@@ -15,7 +15,6 @@ pub struct Gpu {
     pub junction: Option<f64>,
     pub mem_temp: Option<f64>,
     pub power_w: Option<f64>,
-    pub power_cap_w: Option<f64>,
     pub fan_rpm: Option<f64>,
     pub clock_mhz: Option<f64>,
     pub vram_used: u64,
@@ -41,7 +40,6 @@ pub struct Snapshot {
     pub mem_used: u64,
     pub mem_total: u64,
     pub swap_used: u64,
-    pub swap_total: u64,
     /// Bytes per second, summed over physical network interfaces.
     pub net_rx: f64,
     pub net_tx: f64,
@@ -308,7 +306,7 @@ fn batteries() -> Vec<Battery> {
                 _ => None,
             }
         });
-        let charging = matches!(read(p.join("status")).as_deref(), Some("Charging") | Some("Full"));
+        let charging = read(p.join("status")).as_deref() == Some("Charging");
         out.push(Battery { name: if name.is_empty() { "Device".into() } else { name }, pct, charging });
     }
     out
@@ -380,7 +378,6 @@ impl Sampler {
                 g.junction = temp_labeled(h, &["junction"]);
                 g.mem_temp = temp_labeled(h, &["mem"]);
                 g.power_w = read_f64(h.join("power1_average")).or_else(|| read_f64(h.join("power1_input"))).map(|v| v / 1e6);
-                g.power_cap_w = read_f64(h.join("power1_cap")).map(|v| v / 1e6);
                 g.fan_rpm = read_f64(h.join("fan1_input"));
                 g.clock_mhz = read_f64(h.join("freq1_input")).map(|v| v / 1e6);
             }
@@ -390,8 +387,7 @@ impl Sampler {
         let m = meminfo();
         s.mem_total = m.get("MemTotal").copied().unwrap_or(0);
         s.mem_used = s.mem_total.saturating_sub(m.get("MemAvailable").copied().unwrap_or(0));
-        s.swap_total = m.get("SwapTotal").copied().unwrap_or(0);
-        s.swap_used = s.swap_total.saturating_sub(m.get("SwapFree").copied().unwrap_or(0));
+        s.swap_used = m.get("SwapTotal").copied().unwrap_or(0).saturating_sub(m.get("SwapFree").copied().unwrap_or(0));
 
         let net = net_counters();
         if let Some(dt) = dt {
